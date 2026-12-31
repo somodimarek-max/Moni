@@ -15,7 +15,7 @@
 /* ======================================================================
    PODEŠAVANJE — ovde nalepi svoje podatke (vidi UPUTSTVO.md, korak 3 i 5)
    ====================================================================== */
-const APP_VERSION="2.4.1";
+const APP_VERSION="2.5.0";
 const CONFIG={
   firebase:{
     apiKey:"AIzaSyBsZ-QvIoqN-8nE1gPoohUtGZqHvhHjgGM",
@@ -25,7 +25,7 @@ const CONFIG={
   },
   // adresa Cloudflare Worker-a za eKasa
   ekasaProxy:"https://ekasa-proxy.somodi-marek.workers.dev/",
-  // e-mail administratora (isti mora biti upisan i u Firestore pravilima)
+  // jedini nalog koji sme da koristi aplikaciju (isti mora biti upisan i u Firestore pravilima)
   adminEmail:"somodi.marek@gmail.com"
 };
 </script>
@@ -41,7 +41,7 @@ if(CONFIG.firebase.apiKey){
   let db;try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){db=F.getFirestore(app)}
   window.__fb={db,doc:F.doc,setDoc:F.setDoc,getDoc:F.getDoc,getDocs:F.getDocs,updateDoc:F.updateDoc,deleteDoc:F.deleteDoc,collection:F.collection,query:F.query,where:F.where,limit:F.limit,
     onSnapshot:F.onSnapshot,writeBatch:F.writeBatch,arrayUnion:F.arrayUnion,arrayRemove:F.arrayRemove,deleteField:F.deleteField,
-    onAuth:cb=>A.onAuthStateChanged(auth,cb),signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),signUp:(e,p)=>A.createUserWithEmailAndPassword(auth,e,p),
+    onAuth:cb=>A.onAuthStateChanged(auth,cb),signIn:(e,p)=>A.signInWithEmailAndPassword(auth,e,p),
     resetPw:e=>A.sendPasswordResetEmail(auth,e),signOut:()=>A.signOut(auth)};
   window.dispatchEvent(new Event("fb-ready"));
 }
@@ -312,22 +312,19 @@ img{max-width:100%}[hidden]{display:none!important}
 .ce-opts .rv-x{margin-left:auto}
 .ce-del{background:var(--warn-bg);border-radius:12px;padding:10px;margin-bottom:10px}
 .ce-del select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px;width:100%}
-.invbox{margin-top:10px;background:var(--surface2);border:1px dashed var(--g1);border-radius:14px;padding:12px}
-.invcode{font-family:var(--display);font-weight:800;font-size:28px;letter-spacing:.06em;margin-top:2px}
 .danger-link{color:var(--bad)}
-.invbox.used{border-style:solid;border-color:var(--ok);background:var(--ok-bg)}
 .ce-inc{flex-direction:row;align-items:center}
 .rv-x:disabled{opacity:.3}
 .welcome{border-color:var(--g1);background:var(--info-bg)}
 .welcome p{margin:0 0 12px}
 .rv-map span{display:flex;flex-direction:column;gap:4px}
 .rv-map select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:5px 8px;max-width:220px}
-#bd_name,#bd_code,#nb_code{font:inherit;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
+#bd_name{font:inherit;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:12px;width:100%}
 /* bez zumiranja: iPhone zumira polja manja od 16px */
 html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :is(input:not([type=checkbox]),select,textarea){font-size:16px}
 .amt-in input{font-size:44px}
-#gsearch,#bd_name,#bd_code,#nb_code{font-size:16px}
+#gsearch,#bd_name{font-size:16px}
 body{overscroll-behavior-y:none}
 .upd{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:30;background:var(--g1);color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;box-shadow:0 6px 18px rgba(20,40,90,.3)}
 .srow{padding:0;gap:0;align-items:stretch;overflow:hidden}
@@ -388,7 +385,7 @@ main{padding:12px 18px 20px;gap:22px}
 .crow{padding:14px 20px}
 .tx .ic,.acc .ic{background:var(--surface);color:var(--gc);box-shadow:var(--up-s);border-radius:13px;width:40px;height:40px}
 .tx,.acc{padding:14px 16px}
-.money,.inrow input,.inrow select,.login input,#gsearch,#bd_name,#bd_code,#nb_code,.ce-name,.ce-opts select,.ce-del select,.rv-name,.rv-bot select,.rv-map select,.copyarea,.switch,.rv-it{background:var(--bg);border-color:transparent;box-shadow:var(--in);border-radius:14px}
+.money,.inrow input,.inrow select,.login input,#gsearch,#bd_name,.ce-name,.ce-opts select,.ce-del select,.rv-name,.rv-bot select,.rv-map select,.copyarea,.switch,.rv-it{background:var(--bg);border-color:transparent;box-shadow:var(--in);border-radius:14px}
 .money:focus-within{border-color:var(--g1)}
 .btn{border-radius:18px;font-weight:600;box-shadow:var(--up-s);transition:box-shadow .12s}
 .btn.primary,.btn.ghost{background:var(--surface);color:var(--ink)}
@@ -588,7 +585,7 @@ function renderCatEditor(){
   const y=$("#layer .sheet")?$("#layer .sheet").scrollTop:0;
   const all=ed.groups.flatMap(g=>g.cats);
   let h=`<div class="scrim" id="scrim"><form class="sheet" id="ceForm" role="dialog" aria-label="Uredi kategorije i prihode"><div class="grab"></div><h2>Kategorije i prihodi</h2>
-   <p class="note" style="margin:-6px 0 12px">Promene važe za ceo budžet i sve njegove članove.</p>
+   <p class="note" style="margin:-6px 0 12px">Promene važe za ceo budžet.</p>
    <div class="ce-group" style="--gc:var(--ok)"><div class="ce-gh">Izvori prihoda</div>
    ${ed.inc.map((x,i)=>`<div class="ce-row ce-inc"><input class="ce-name" data-incn="${i}" maxlength="30" value="${esc(x.name)}" placeholder="npr. Plata, Honorar, Najam" aria-label="Naziv izvora prihoda"><button type="button" class="rv-x" data-incdel="${i}" aria-label="Obriši izvor prihoda"${ed.inc.length<2?" disabled":""}>×</button></div>`).join("")}
    <button type="button" class="linkbtn" id="incAdd" style="margin:6px 2px 4px">+ Dodaj izvor prihoda</button></div>
@@ -816,7 +813,7 @@ function viewTx(c){
 }
 function viewPlan(c){
   const m=c.m;
-  let h=`<div class="plan-top"><span class="lbl">${esc(budgetDoc.name||"Budžet")}${(budgetDoc.members||[]).length>1?" · "+(budgetDoc.members||[]).length+" člana":""}</span><button type="button" class="linkbtn" id="catEdit">Uredi kategorije i prihode</button></div>`+`<section class="card"><h2 class="sec-title">Prihodi</h2>
+  let h=`<div class="plan-top"><span class="lbl">${esc(budgetDoc.name||"Budžet")}</span><button type="button" class="linkbtn" id="catEdit">Uredi kategorije i prihode</button></div>`+`<section class="card"><h2 class="sec-title">Prihodi</h2>
 ${INC.map(x=>`<div class="kv"><span>${esc(x.name)}</span><b class="num">${eur(c.incBy[x.id]||0)}</b></div>`).join("")}
    ${Object.keys(c.incBy).filter(k=>!INC.some(x=>x.id===k)).length?`<div class="kv"><span>Ostalo</span><b class="num">${eur(Object.entries(c.incBy).filter(([k])=>!INC.some(x=>x.id===k)).reduce((a,[,v])=>a+v,0))}</b></div>`:""}
    <div class="kv total num"><span>Uplaćeno u ${MONTHS[+cur.slice(5)-1]}u</span><b>${eur(c.inc)}</b></div>
@@ -1384,73 +1381,43 @@ $("#main").addEventListener("click",e=>{
 function pickStart(){if(picked)return;const keys=Object.keys(months).sort();if(keys.length&&!months[cur]&&cur<keys[0])cur=keys[0]}
 
 /* ---------- storage (Firebase, shared budgets) ---------- */
-let fbUser=null,unsubs=[],BID=null,budgetDoc={},myBudgets=[],myInvites=[],pendingInvite=null,lastShownInvite=null;
+let fbUser=null,unsubs=[],BID=null,budgetDoc={};
 const LEGACY=["months","tx","accounts","transfers","subs","receipts","catrules"];
 const isAdminEmail=e=>!!e&&!!CONFIG.adminEmail&&e.toLowerCase()===CONFIG.adminEmail.toLowerCase();
-const cleanCode=s=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
-const fmtCode=c=>c.length>5?c.slice(0,5)+"-"+c.slice(5):c;
-function genCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const r=new Uint32Array(10);crypto.getRandomValues(r);return [...r].map(x=>A[x%A.length]).join("")}
 function stopSubs(){unsubs.forEach(u=>{try{u()}catch(e){}});unsubs=[]}
 function screen(title,html){document.body.classList.add("nologin");$("#monthTitle").textContent="BUDŽETIRANJE";$("#viewName").textContent=title;$("#main").innerHTML=html;$("#layer").innerHTML=""}
 function showBusy(msg){screen("Učitavam",`<div class="loading">${esc(msg||"Učitavam…")}</div>`)}
 function authErr(err){const c=(err&&err.code)||"";
   if(/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c))return"Pogrešan e-mail ili lozinka.";
-  if(/email-already-in-use/.test(c))return"Nalog sa ovim e-mailom već postoji. Prijavi se, pa unesi kod.";
-  if(/weak-password/.test(c))return"Lozinka mora imati bar 6 znakova.";
   if(/too-many/.test(c))return"Previše pokušaja. Sačekaj malo.";
   if(/network/.test(c))return"Nema internet veze.";
   return"Nije uspelo ("+(c||"greška")+").";}
-function inviteErr(e){const c=e&&e.code;
-  if(c==="inv-missing")return"Kod ne postoji. Proveri da li je dobro prepisan.";
-  if(c==="inv-used")return"Ovaj kod je već iskorišćen. Zatraži novi.";
-  if(c==="permission-denied")return"Kod nije prihvaćen (možda je upravo iskorišćen). Zatraži novi.";
-  return"Kod nije prihvaćen ("+(c||"greška")+").";}
-async function checkInvite(FB,code){const s=await FB.getDoc(FB.doc(FB.db,"invites/"+code));if(!s.exists())throw{code:"inv-missing"};const iv=s.data();if(iv.usedBy)throw{code:"inv-used"};return iv}
-function showLogin(msg,mode){
-  const q=new URLSearchParams(location.search).get("kod");mode=mode||(q?"reg":"login");
-  screen(mode==="reg"?"Registracija":"Prijava",`<section class="card login">
-   <div class="seg" role="tablist" style="margin-bottom:14px"><button type="button" role="tab" data-lm="login" aria-selected="${mode==="login"}">Prijava</button><button type="button" role="tab" data-lm="reg" aria-selected="${mode==="reg"}">Registracija</button></div>
+function showLogin(msg){
+  screen("Prijava",`<section class="card login">
    <form id="loginForm">
-   ${mode==="reg"?`<div class="inrow"><label class="lbl" for="lg_code">Kod za poziv</label><input id="lg_code" autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX" value="${esc(q?fmtCode(cleanCode(q)):"")}" required></div>`:""}
    <div class="inrow"><label class="lbl" for="lg_email">E-mail</label><input id="lg_email" type="email" autocomplete="username" required></div>
-   <div class="inrow"><label class="lbl" for="lg_pass">Lozinka${mode==="reg"?" (bar 6 znakova)":""}</label><input id="lg_pass" type="password" autocomplete="${mode==="reg"?"new-password":"current-password"}" required></div>
+   <div class="inrow"><label class="lbl" for="lg_pass">Lozinka</label><input id="lg_pass" type="password" autocomplete="current-password" required></div>
    <div class="err" id="lg_err">${esc(msg||"")}</div>
-   <button class="btn primary" type="submit">${mode==="reg"?"Napravi nalog":"Prijavi se"}</button></form>
-   ${mode==="login"?`<button type="button" class="linkbtn" id="lg_reset" style="margin-top:12px">Zaboravljena lozinka?</button>`:`<p class="note">Aplikacija radi samo uz poziv. Kod dobijaš od osobe koja te poziva.</p>`}</section>`);
-  document.querySelectorAll("[data-lm]").forEach(b=>b.onclick=()=>showLogin("",b.dataset.lm));
+   <button class="btn primary" type="submit">Prijavi se</button></form>
+   <button type="button" class="linkbtn" id="lg_reset" style="margin-top:12px">Zaboravljena lozinka?</button></section>`);
   const FB=window.__fb;
-  if($("#lg_reset"))$("#lg_reset").onclick=async()=>{const em=$("#lg_email").value.trim();if(!em){$("#lg_err").textContent="Upiši e-mail, pa klikni ponovo.";return}
+  $("#lg_reset").onclick=async()=>{const em=$("#lg_email").value.trim();if(!em){$("#lg_err").textContent="Upiši e-mail, pa klikni ponovo.";return}
     try{await FB.resetPw(em);$("#lg_err").textContent="";toast("Poslali smo link za novu lozinku na "+em)}catch(err){$("#lg_err").textContent=authErr(err)}};
   $("#loginForm").onsubmit=async e=>{e.preventDefault();$("#lg_err").textContent="";const btn=$("#loginForm .btn");btn.disabled=true;
-    const em=$("#lg_email").value.trim(),pw=$("#lg_pass").value;
-    try{if(mode==="reg"){const code=cleanCode($("#lg_code").value);
-        try{await checkInvite(FB,code)}catch(ie){$("#lg_err").textContent=inviteErr(ie);btn.disabled=false;return}
-        pendingInvite=code;await FB.signUp(em,pw)}
-      else await FB.signIn(em,pw)}
-    catch(err){pendingInvite=null;$("#lg_err").textContent=authErr(err);btn.disabled=false}};
+    try{await FB.signIn($("#lg_email").value.trim(),$("#lg_pass").value)}
+    catch(err){$("#lg_err").textContent=authErr(err);btn.disabled=false}};
 }
-function showNoBudget(msg){
-  screen("Poziv",`<section class="card"><h2 class="sec-title">Unesi kod za poziv</h2>
-   <p class="note" style="margin:0 0 10px">Prijavljen si kao ${esc(fbUser&&fbUser.email||"")}, ali još nisi član nijednog budžeta.</p>
-   <div class="inrow"><label class="lbl" for="nb_code">Kod</label><input id="nb_code" autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX"></div>
-   <div class="err" id="nb_err">${esc(msg||"")}</div><button class="btn primary" type="button" id="nb_go">Pridruži se</button>
-   <button class="btn ghost" type="button" id="nb_out" style="margin-top:8px">Odjavi se</button></section>`);
-  $("#nb_out").onclick=()=>window.__fb.signOut();
-  $("#nb_go").onclick=async()=>{const code=cleanCode($("#nb_code").value);if(!code)return;$("#nb_go").disabled=true;
-    try{const bid=await redeem(window.__fb,fbUser,code);await openBudget(window.__fb,bid)}catch(e){$("#nb_err").textContent=inviteErr(e);$("#nb_go").disabled=false}};
+// aplikacija je lična: drugi nalozi ne mogu dalje od ovog ekrana
+function showPrivate(){
+  screen("Privatna aplikacija",`<section class="card"><h2 class="sec-title">Ova aplikacija je privatna</h2>
+   <p class="note" style="margin:0 0 12px">Nalog ${esc(fbUser&&fbUser.email||"")} nema pristup.</p>
+   <button class="btn ghost" type="button" id="pv_out">Odjavi se</button></section>`);
+  $("#pv_out").onclick=()=>window.__fb.signOut();
 }
-async function createOwnBudget(FB,user,inviteCode,migrating){
+async function createOwnBudget(FB,user,migrating){
   const bid=newId("b");const data={name:"Moj budžet",owner:user.uid,members:[user.uid],memberEmails:{[user.uid]:user.email||""},cats:migrating?DEFAULT_CATS:TEMPLATE_CATS,incomeSources:DEFAULT_INC,created:Date.now(),migrating:!!migrating};
-  if(inviteCode){data.invite=inviteCode;const bt=FB.writeBatch(FB.db);bt.set(FB.doc(FB.db,"budgets/"+bid),data);bt.update(FB.doc(FB.db,"invites/"+inviteCode),{usedBy:user.uid,usedAt:Date.now()});await bt.commit()}
-  else await FB.setDoc(FB.doc(FB.db,"budgets/"+bid),data);
+  await FB.setDoc(FB.doc(FB.db,"budgets/"+bid),data);
   return bid}
-async function redeem(FB,user,code){
-  const iv=await checkInvite(FB,code);
-  if(iv.type==="new")return createOwnBudget(FB,user,code,false);
-  const bt=FB.writeBatch(FB.db);
-  bt.update(FB.doc(FB.db,"budgets/"+iv.budgetId),{members:FB.arrayUnion(user.uid),["memberEmails."+user.uid]:user.email||"",joinInvite:code});
-  bt.update(FB.doc(FB.db,"invites/"+code),{usedBy:user.uid,usedAt:Date.now()});
-  await bt.commit();return iv.budgetId}
 async function hasLegacy(FB,uid){for(const c of ["months","accounts","subs","tx"]){try{const s=await FB.getDocs(FB.query(FB.collection(FB.db,"users/"+uid+"/"+c),FB.limit(1)));if(!s.empty)return true;if(s.metadata&&s.metadata.fromCache)throw{code:"unavailable"}}catch(e){if(!e||e.code!=="permission-denied")throw e}}return false}
 async function migrateLegacy(FB,uid,bid){
   let bt=FB.writeBatch(FB.db),n=0;
@@ -1461,20 +1428,17 @@ async function migrateLegacy(FB,uid,bid){
 function showRetry(FB,user){screen("Nema veze",`<section class="card"><h2 class="sec-title">Budžet nije učitan</h2><p>Proveri internet vezu i pokušaj ponovo. Tvoji podaci su sačuvani.</p><button class="btn primary" type="button" id="rt_go">Probaj ponovo</button><button class="btn ghost" type="button" id="rt_out" style="margin-top:8px">Odjavi se</button></section>`);
   $("#rt_go").onclick=()=>afterLogin(FB,user);$("#rt_out").onclick=()=>FB.signOut()}
 async function afterLogin(FB,user){
-  fbUser=user;stopSubs();lastShownInvite=null;myInvites=[];myBudgets=[];showBusy("Učitavam budžet…");
+  fbUser=user;stopSubs();if(!isAdminEmail(user.email)){BID=null;showPrivate();return}
+  showBusy("Učitavam budžet…");
   const uref=FB.doc(FB.db,"users/"+user.uid);let bid=null;
   const denied=e=>e&&e.code==="permission-denied";
   try{const s=await FB.getDoc(uref);bid=s.exists()?s.data().budgetId:null}catch(e){if(!denied(e)){showRetry(FB,user);return}}
   if(bid){try{const b=await FB.getDoc(FB.doc(FB.db,"budgets/"+bid));if(!b.exists())bid=null}catch(e){if(!denied(e)){showRetry(FB,user);return}bid=null}}
   if(!bid){try{const q=await FB.getDocs(FB.query(FB.collection(FB.db,"budgets"),FB.where("members","array-contains",user.uid)));if(!q.empty)bid=q.docs[0].id;else if(q.metadata&&q.metadata.fromCache){showRetry(FB,user);return}}catch(e){if(!denied(e)){showRetry(FB,user);return}}}
-  if(pendingInvite){const code=pendingInvite;pendingInvite=null;
-    try{bid=await redeem(FB,user,code)}catch(e){if(!bid){fbUser=user;showNoBudget(inviteErr(e));return}}}
   if(!bid){let legacy;try{legacy=await hasLegacy(FB,user.uid)}catch(e){showRetry(FB,user);return}
-    if(legacy||isAdminEmail(user.email)){
-      try{showBusy(legacy?"Prebacujem tvoje podatke u novi oblik…":"Pravim tvoj budžet…");bid=await createOwnBudget(FB,user,null,legacy);
+      try{showBusy(legacy?"Prebacujem tvoje podatke u novi oblik…":"Pravim tvoj budžet…");bid=await createOwnBudget(FB,user,legacy);
         if(legacy)await migrateLegacy(FB,user.uid,bid)}
-      catch(e){console.error(e);screen("Greška",`<section class="card"><h2 class="sec-title">Budžet nije napravljen</h2><p>Proveri da su nova Firestore pravila objavljena i da je u njima upisan tvoj e-mail kao administrator (${esc(user.email||"")}).</p><p class="note">Greška: ${esc(e.code||e.message||"")}</p><button class="btn ghost" type="button" onclick="window.__fb.signOut()">Odjavi se</button></section>`);return}}}
-  if(!bid){showNoBudget();return}
+      catch(e){console.error(e);screen("Greška",`<section class="card"><h2 class="sec-title">Budžet nije napravljen</h2><p>Proveri da su nova Firestore pravila objavljena i da je u njima upisan tvoj e-mail (${esc(user.email||"")}).</p><p class="note">Greška: ${esc(e.code||e.message||"")}</p><button class="btn ghost" type="button" onclick="window.__fb.signOut()">Odjavi se</button></section>`);return}}
   await openBudget(FB,bid);
 }
 async function openBudget(FB,bid){
@@ -1506,8 +1470,6 @@ async function openBudget(FB,bid){
   col("tx",a=>{txs=a;ready.t=true;render()},"t");
   col("uplate",a=>{uplate=a;ready.u=true;render()},"u");
   col("catrules",a=>{const o={};a.forEach(x=>{if(x.k&&x.sub)o[x.k]=x.sub});ruleMap=o},"c");
-  unsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db,"budgets"),FB.where("members","array-contains",user.uid)),s=>{myBudgets=s.docs.map(d=>({id:d.id,name:d.data().name||"Budžet",owner:d.data().owner}));if(tab==="plan")render()},()=>{}));
-  unsubs.push(FB.onSnapshot(FB.query(FB.collection(FB.db,"invites"),FB.where("createdBy","==",user.uid)),s=>{myInvites=s.docs.map(d=>({...d.data(),id:d.id}));if(tab==="plan")render()},()=>{}));
 }
 function start(){
   render();
@@ -1519,19 +1481,8 @@ function start(){
 }
 /* ---------- settings ---------- */
 function settingsCard(){
-  const me=fbUser&&fbUser.uid,isOwner=budgetDoc.owner===me,emails=budgetDoc.memberEmails||{},mem=budgetDoc.members||[];
-  const open=myInvites.filter(i=>!i.usedBy).sort((a,b)=>(b.created||0)-(a.created||0));
-  let h=`<section class="card"><h2 class="sec-title">Budžet i članovi</h2>
+  let h=`<section class="card"><h2 class="sec-title">Budžet</h2>
    <div class="inrow"><label class="lbl" for="bd_name">Naziv budžeta</label><input id="bd_name" maxlength="40" value="${esc(budgetDoc.name||"")}"></div>
-   <div class="lbl" style="margin:4px 0">Članovi (${mem.length})</div>
-   ${mem.map(uid=>`<div class="kv"><span>${esc(emails[uid]||"član")}${uid===budgetDoc.owner?' <span class="muted">vlasnik</span>':""}${uid===me?' <span class="muted">(ti)</span>':""}</span>${isOwner&&uid!==me?`<button type="button" class="linkbtn danger-link" data-rmem="${esc(uid)}">Ukloni</button>`:""}</div>`).join("")}
-   <div class="actions" style="margin-top:10px"><button class="btn primary" type="button" id="invJoin">Pozovi osobu u ovaj budžet</button>
-   ${isAdminEmail(fbUser&&fbUser.email)?`<button class="btn ghost" type="button" id="invNew">Pozovi novog korisnika sa svojim budžetom</button>`:""}</div>
-   <div id="invShow">${lastShownInvite?inviteBox(lastShownInvite):""}</div>`;
-  if(open.length)h+=`<div class="lbl" style="margin:12px 0 4px">Aktivni pozivi</div>${open.map(i=>`<div class="kv"><span class="num">${fmtCode(i.id)} <span class="muted">${i.type==="new"?"svoj budžet":"ovaj budžet"}</span></span><span><button type="button" class="linkbtn" data-ishow="${esc(i.id)}">Prikaži</button> · <button type="button" class="linkbtn danger-link" data-idel="${esc(i.id)}">Poništi</button></span></div>`).join("")}`;
-  if(!isOwner)h+=`<button class="btn ghost" type="button" id="bdLeave" style="margin-top:10px">Napusti ovaj budžet</button>`;
-  if(myBudgets.length>1)h+=`<div class="inrow" style="margin-top:12px"><label class="lbl" for="bd_switch">Moji budžeti</label><select id="bd_switch">${myBudgets.map(b=>`<option value="${esc(b.id)}"${b.id===BID?" selected":""}>${esc(b.name)}</option>`).join("")}</select></div>`;
-  h+=`<div class="inrow" style="margin-top:12px"><label class="lbl" for="bd_code">Imaš kod za drugi budžet?</label><div class="row2"><input id="bd_code" autocomplete="off" autocapitalize="characters" placeholder="XXXXX-XXXXX"><button class="btn ghost" type="button" id="bd_join">Pridruži se</button></div></div>
    <div class="err" id="bdErr"></div></section>
    <section class="card"><h2 class="sec-title">Nalog i podaci</h2>
    <div class="kv"><span>Prijavljen kao</span><b>${esc(fbUser&&fbUser.email||"")}</b></div>
@@ -1539,29 +1490,9 @@ function settingsCard(){
    <div class="row2" style="margin-top:10px"><button class="btn ghost" type="button" id="bkExport">Izvezi kopiju</button><button class="btn ghost" type="button" id="bkImport">Uvezi kopiju</button></div>
    <div class="err" id="bkErr"></div><button class="btn ghost" type="button" id="logout" style="margin-top:4px">Odjavi se</button></section>`;
   return h}
-function inviteLink(code){return location.origin+location.pathname+"?kod="+fmtCode(code)}
-function inviteBox(code){const inv=myInvites.find(i=>i.id===code);
-  if(!inv)return "";
-  if(inv.usedBy){const who=(budgetDoc.memberEmails||{})[inv.usedBy];return `<div class="invbox used"><b>✓ Kod ${fmtCode(code)} je iskorišćen</b><div class="note" style="margin-top:4px">${who?esc(who)+" se pridružio/la budžetu.":"Nova osoba je napravila nalog."}</div></div>`}
-  return `<div class="invbox"><div class="lbl">${inv&&inv.type==="new"?"Poziv za novog korisnika (dobija svoj budžet)":"Poziv u ovaj budžet"}</div>
-  <div class="invcode num">${fmtCode(code)}</div><div class="note" style="margin:4px 0 8px;overflow-wrap:anywhere">${esc(inviteLink(code))}</div>
-  <button class="btn ghost" type="button" data-icopy="${esc(code)}">Kopiraj poruku sa linkom</button><p class="note">Kod važi za jednu osobu. Ona otvori link, izabere Registracija i napravi nalog.</p></div>`}
 function bindSettings(){
-  const FB=window.__fb,me=fbUser&&fbUser.uid;if(!$("#bkExport"))return;
+  const FB=window.__fb;if(!$("#bkExport"))return;
   const nm=$("#bd_name");nm.onchange=async()=>{const v=nm.value.trim().slice(0,40);if(!v||v===budgetDoc.name)return;try{await store.setBudget({name:v});toast("Naziv sačuvan")}catch(e){$("#bdErr").textContent=errMsg(e)}};
-  const mk=async type=>{const code=genCode();try{await FB.setDoc(FB.doc(FB.db,"invites/"+code),{type,budgetId:type==="join"?BID:"",createdBy:me,createdByEmail:fbUser.email||"",created:Date.now()});
-    lastShownInvite=code;render()}catch(e){$("#bdErr").textContent=type==="new"?"Samo administrator može da poziva nove korisnike sa svojim budžetom.":errMsg(e)}};
-  $("#invJoin").onclick=()=>mk("join");if($("#invNew"))$("#invNew").onclick=()=>mk("new");
-  document.querySelectorAll("[data-ishow]").forEach(b=>b.onclick=()=>{lastShownInvite=b.dataset.ishow;render()});
-  document.querySelectorAll("[data-idel]").forEach(b=>b.onclick=async()=>{try{await FB.deleteDoc(FB.doc(FB.db,"invites/"+b.dataset.idel));if(lastShownInvite===b.dataset.idel)lastShownInvite=null;toast("Poziv poništen")}catch(e){$("#bdErr").textContent=errMsg(e)}});
-  document.querySelectorAll("[data-icopy]").forEach(b=>b.onclick=()=>{const code=b.dataset.icopy;const txt="Pozivam te u aplikaciju Budžetiranje. Otvori link, izaberi Registracija i napravi nalog:\n"+inviteLink(code)+"\nKod: "+fmtCode(code);
-    try{navigator.clipboard.writeText(txt).then(()=>toast("Poruka kopirana"),()=>toast("Kopiraj kod ručno"))}catch(e){toast("Kopiraj kod ručno")}});
-  document.querySelectorAll("[data-rmem]").forEach(b=>{let armed=false;b.onclick=async()=>{if(!armed){armed=true;b.textContent="Potvrdi uklanjanje";return}
-    const uid=b.dataset.rmem;try{await FB.updateDoc(FB.doc(FB.db,"budgets/"+BID),{members:FB.arrayRemove(uid),["memberEmails."+uid]:FB.deleteField()});toast("Član uklonjen")}catch(e){$("#bdErr").textContent=errMsg(e)}}});
-  if($("#bdLeave")){let armed=false;$("#bdLeave").onclick=async()=>{if(!armed){armed=true;$("#bdLeave").textContent="Dodirni ponovo: napuštaš budžet";return}
-    try{await FB.updateDoc(FB.doc(FB.db,"budgets/"+BID),{members:FB.arrayRemove(me),["memberEmails."+me]:FB.deleteField()});await FB.setDoc(FB.doc(FB.db,"users/"+me),{budgetId:""},{merge:true});afterLogin(FB,fbUser)}catch(e){$("#bdErr").textContent=errMsg(e)}}}
-  if($("#bd_switch"))$("#bd_switch").onchange=e=>{const v=e.target.value;if(v!==BID)openBudget(FB,v)};
-  $("#bd_join").onclick=async()=>{const code=cleanCode($("#bd_code").value);if(!code)return;try{const bid=await redeem(FB,fbUser,code);toast("Pridružio si se budžetu");await openBudget(FB,bid)}catch(e){$("#bdErr").textContent=inviteErr(e)}};
   $("#bkExport").onclick=()=>{const data={months:Object.entries(months).map(([id,v])=>({...v,id})),tx:txs,uplate,accounts,transfers,subs,receipts,cats:CATDEF,incomeSources:INC,receiptMap:budgetDoc.receiptMap||{},
       catrules:Object.entries(ruleMap).map(([k,sub])=>({id:hashKey(k),k,sub}))};
     const blob=new Blob([JSON.stringify({app:"budzetiranje",version:2,exported:todayISO(),data},null,1)],{type:"application/json"});
