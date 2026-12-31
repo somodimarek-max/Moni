@@ -15,7 +15,7 @@
 /* ======================================================================
    PODEŠAVANJE — ovde nalepi svoje podatke (vidi UPUTSTVO.md, korak 3 i 5)
    ====================================================================== */
-const APP_VERSION="2.5.0";
+const APP_VERSION="2.6.0";
 const CONFIG={
   firebase:{
     apiKey:"AIzaSyBsZ-QvIoqN-8nE1gPoohUtGZqHvhHjgGM",
@@ -432,6 +432,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(
 .rd>span{position:absolute;left:0;top:0;will-change:transform}
 .rd>span>b{display:block!important;font:inherit!important;margin:0!important;letter-spacing:inherit}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.tx.gold .ic{font-size:14px;letter-spacing:-.02em}
 /* listanje kartica na Pregledu */
 .deckwrap{margin:-12px -18px 0}
 .deck{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:12px 30px 26px;scrollbar-width:none;overscroll-behavior-x:contain}
@@ -662,7 +663,7 @@ const mkey=d=>d.slice(0,7);
 const shift=(k,n)=>{let[y,m]=k.split("-").map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")};
 const mTitle=k=>{const[y,m]=k.split("-");return MONTHS[m-1].toUpperCase()+" "+y};
 
-let months={},txs=[],uplate=[],accounts=[],transfers=[],subs=[],cur=mkey(todayISO()),tab="pregled",ready={m:false,t:false,a:false,r:false,s:false,p:false,b:false,u:false},store=null,localMode=false,readOnly=false,picked=false;
+let months={},txs=[],uplate=[],accounts=[],transfers=[],subs=[],cur=mkey(todayISO()),tab="pregled",ready={m:false,t:false,a:false,r:false,s:false,p:false,b:false,u:false},gold=[],accView="racuni",store=null,localMode=false,readOnly=false,picked=false;
 const ATYPES={
   kartica:{name:"Kartica",ic:"KA",inc:true,color:"--g1"},
   tekuci:{name:"Tekući račun",ic:"TR",inc:true,color:"--g1"},
@@ -713,8 +714,8 @@ function status(b,s){if(!s)return["–","none"];const r=b?s/b:Infinity;if(r>1)re
 const $=s=>document.querySelector(s);
 function render(){
   const accTab=tab==="racuni";
-  $("#monthTitle").textContent=accTab?"STANJE DANAS":mTitle(cur);
-  $("#viewName").textContent={pregled:"Pregled",transakcije:"Transakcije",plan:"Plan budžeta",racuni:"Moji računi"}[tab];
+  $("#monthTitle").textContent=accTab?(accView==="zlato"?"ZLATO":"STANJE DANAS"):mTitle(cur);
+  $("#viewName").textContent={pregled:"Pregled",transakcije:"Transakcije",plan:"Plan budžeta",racuni:accView==="zlato"?"Moje zlato":"Moji računi"}[tab];
   $("#prevM").classList.toggle("off",accTab);$("#nextM").classList.toggle("off",accTab);
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===tab?"page":"false"));
   if(!(ready.m&&ready.t&&ready.a&&ready.r&&ready.s&&ready.p&&ready.b&&ready.u)){$("#main").innerHTML='<div class="loading">Učitavam budžet…</div>';return}
@@ -949,9 +950,59 @@ function bindPlan(){
 /* ---------- accounts ---------- */
 function accRow(a){const T=ATYPES[a.type]||ATYPES.ostalo;const b=accBal(a);
   return `<button class="acc ${a.include?"":"out"}" data-acc="${esc(a.id)}" style="--gc:var(${T.color})" type="button"><span class="ic">${T.ic}</span><span class="mid"><b>${esc(a.name)}</b><span>${T.name}</span></span><span class="amt num" style="${b<0?"color:var(--bad)":""}">${eur(b)}</span></button>`}
+/* ---------- zlato: kupovine su troškovi iz kategorije zlata + ranije kupovine (ne ulaze u budžet) ---------- */
+const isGold=id=>id==="zlato"||/zlat/i.test((CATS[id]||{}).name||"");
+const goldCat=()=>CATS.zlato?"zlato":Object.keys(CATS).find(isGold)||"";
+const gf=new Intl.NumberFormat("de-DE",{minimumFractionDigits:0,maximumFractionDigits:4});
+// kod grama je i tačka decimalna (31.1035), za razliku od iznosa u evrima
+const gramNum=s=>{s=String(s||"").replace(/\s|g/gi,"").replace(",",".");return /^\d+(\.\d+)?$/.test(s)&&+s<=100000?Math.round(+s*1e4)/1e4:NaN};
+function goldBuys(){return [...txs.filter(t=>isGold(t.cat)).map(t=>({k:"tx",id:t.id,date:t.date,g:+t.grams||0,eur:+t.amount||0,desc:t.desc,created:t.created})),
+   ...gold.map(z=>({k:"z",id:z.id,date:z.date,g:+z.grams||0,eur:+z.amount||0,desc:z.desc,created:z.created}))].sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))}
+function goldSum(L){const ok=L.filter(x=>x.g>0),g=Math.round(ok.reduce((a,x)=>a+x.g,0)*1e4)/1e4,e=Math.round(ok.reduce((a,x)=>a+x.eur,0)*100)/100;return{g,e,avg:g?e/g:0,ok,miss:L.length-ok.length}}
+const goldMonth=d=>{const m=MONTHS[+d.slice(5,7)-1];return m[0].toUpperCase()+m.slice(1)+" "+d.slice(0,4)};
+function accSeg(){return `<div class="seg" role="tablist"><button type="button" role="tab" data-accv="racuni" aria-selected="${accView==="racuni"}">Računi</button><button type="button" role="tab" data-accv="zlato" aria-selected="${accView==="zlato"}">Zlato</button></div>`}
+function viewGold(){
+  const L=goldBuys(),S=goldSum(L),cat=goldCat();
+  let h=accSeg()+`<section class="hero"><div class="lbl">Imaš kupljenog zlata</div><div class="big num">${gf.format(S.g)} g</div>
+   <div class="sub num">${S.g?"Plaćeno "+eur(S.e)+" · prosečno "+eur(S.avg)+" po gramu":"Upiši grame uz kupovine da se izračuna."}</div></section>`;
+  if(S.miss)h+=`<div class="banner">${S.miss===1?"Za jednu kupovinu nisu upisani grami":"Broj kupovina bez upisanih grama: "+S.miss}. Nije uračunato u zbir. Dodirni kupovinu i upiši grame.</div>`;
+  if(S.ok.length>1){const s=S.ok.slice().sort((a,b)=>a.eur/a.g-b.eur/b.g),lo=s[0],hi=s[s.length-1];
+    h+=`<div class="kpis"><div class="kpi"><div class="lbl">Najniža cena</div><b class="num">${eur(lo.eur/lo.g)}</b><small>${goldMonth(lo.date)}</small></div><div class="kpi"><div class="lbl">Najviša cena</div><b class="num">${eur(hi.eur/hi.g)}</b><small>${goldMonth(hi.date)}</small></div></div>`}
+  if(L.length){h+=`<div><div class="sub-h"><h3>Kupovine po mesecima</h3><span class="muted">cena po gramu</span></div><div class="txlist">`;
+    L.forEach(x=>{h+=`<button class="tx gold" type="button" data-gold="${x.k}:${esc(x.id)}" style="--gc:var(--g1)"><span class="ic">Au</span><span class="mid"><b>${goldMonth(x.date)}</b><span class="num">${+x.date.slice(8)}. ${MONTHS[+x.date.slice(5,7)-1].slice(0,3)} · ${x.g?gf.format(x.g)+" g · ":""}plaćeno ${eur(x.eur)}</span>${x.desc||x.k==="z"?`<span>${esc([x.desc,x.k==="z"?"ranija kupovina":""].filter(Boolean).join(" · "))}</span>`:""}</span><span class="amt num">${x.g?eur(x.eur/x.g):'<span class="linkbtn">Upiši grame</span>'}</span></button>`});
+    h+=`</div></div>`}
+  else h+=`<div class="txlist"><div class="empty"><b>Još nema upisanog zlata</b>Dodaj prvu kupovinu, pa će ovde pisati koliko grama imaš i po kojoj ceni.</div></div>`;
+  h+=`<div class="actions">${cat?'<button class="btn primary" type="button" id="goldNew">Dodaj kupovinu</button>':""}<button class="btn ghost" type="button" id="goldOld">Dodaj raniju kupovinu</button></div>
+   <p class="note">${cat?"„Dodaj kupovinu“ upisuje i trošak u kategoriju "+esc(CATS[cat].name)+". ":""}Ranija kupovina je zlato kupljeno pre aplikacije: ne ulazi u troškove i ne skida novac sa računa.</p>`;
+  return h;
+}
+function openGoldSheet(z){
+  const edit=!!z;
+  $("#layer").innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="goldForm" role="dialog" aria-label="Ranija kupovina zlata"><div class="grab"></div><h2>Ranija kupovina zlata</h2>
+   <div class="amt-in"><input id="z_amt" inputmode="decimal" placeholder="0,00" autocomplete="off" aria-label="Plaćeno ukupno u evrima" value="${z?nf.format(z.amount):""}"><span>€</span></div>
+   <div class="inrow"><label class="lbl" for="z_g">Koliko grama zlata</label><input id="z_g" inputmode="decimal" autocomplete="off" placeholder="npr. 1 ili 2,5" value="${z?gf.format(z.grams):""}"><div class="note num" id="z_gp" style="margin:2px 0 0"></div></div>
+   <div class="inrow"><label class="lbl" for="z_date">Datum kupovine</label><input id="z_date" type="date" value="${z?z.date:""}"></div>
+   <div class="inrow"><label class="lbl" for="z_desc">Opis</label><input id="z_desc" maxlength="80" placeholder="npr. prodavnica, pločica ili dukat" value="${esc(z?z.desc:"")}"></div>
+   <p class="note" style="margin:0 0 6px">Ne upisuje se kao trošak i ne skida novac sa računa.</p><div class="err" id="z_err"></div>
+   <div class="actions"><button class="btn primary" type="submit">${edit?"Sačuvaj izmene":"Dodaj"}</button>${edit?'<button class="btn danger" type="button" id="z_del">Obriši kupovinu</button>':""}<button class="btn ghost" type="button" id="z_cancel">Otkaži</button></div></form></div>`;
+  const close=()=>$("#layer").innerHTML="",er=m=>{$("#z_err").textContent=m};
+  $("#scrim").onclick=e=>{if(e.target.id==="scrim")close()};$("#z_cancel").onclick=close;
+  const gp=()=>{const a=parseNum($("#z_amt").value),g=gramNum($("#z_g").value);$("#z_gp").textContent=a>0&&g>0?"Cena: "+eur(a/g)+" po gramu":""};gp();$("#z_amt").oninput=gp;$("#z_g").oninput=gp;
+  if(!edit)setTimeout(()=>{const f=$("#z_amt");if(f)f.focus()},60);
+  if(edit){let armed=false;$("#z_del").onclick=async()=>{if(!armed){armed=true;$("#z_del").textContent="Dodirni ponovo za brisanje";return}
+    try{await store.del("zlato",z.id);close();toast("Kupovina obrisana")}catch(e){er(errMsg(e))}}}
+  $("#goldForm").onsubmit=async e=>{e.preventDefault();const a=parseNum($("#z_amt").value),g=gramNum($("#z_g").value),d=$("#z_date").value;
+    if(isNaN(a)||a<=0)return er("Unesi koliko si platio, npr. 85,50.");
+    if(!(g>0))return er("Grame upiši kao broj, npr. 1 ili 2,5.");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return er("Izaberi datum kupovine.");
+    const rec={id:z?z.id:newId("z"),date:d,grams:g,amount:Math.round(a*100)/100,desc:$("#z_desc").value.trim().slice(0,80),created:z?z.created:Date.now()};
+    const fm=e.target;if(fm._busy)return;fm._busy=true;
+    try{await store.set("zlato",rec);close();toast(edit?"Izmene sačuvane":"Kupovina dodata")}catch(err){fm._busy=false;er(errMsg(err))}};
+}
 function viewAccounts(){
+  if(accView==="zlato")return viewGold();
   const T=accTotals(),list=accSorted(),inL=list.filter(a=>a.include),outL=list.filter(a=>!a.include);
-  let h=`<section class="hero"><div class="lbl">Raspoloživo za budžet</div>
+  let h=accSeg()+`<section class="hero"><div class="lbl">Raspoloživo za budžet</div>
    <div class="big num" style="color:${T.inB<0?"var(--bad)":"var(--ink)"}">${eur(T.inB)}</div>
    <div class="sub num">Van budžeta ${eur(T.outB)} · ukupno ${eur(T.all)}</div></section>`;
   if(!list.length)return h+`<div class="txlist"><div class="empty"><b>Još nemaš nijedan račun</b>Dodaj karticu, keš, štednju ili investicije i upiši trenutno stanje.</div></div>
@@ -1307,9 +1358,9 @@ function openIncSheet(u){
     catch(err){fm._busy=false;$("#u_err").textContent=errMsg(err)}};
 }
 /* ---------- sheet (add / edit) ---------- */
-function openSheet(t){
-  const edit=!!t;const firstCat=t?t.cat:(CATS.hrana?"hrana":"");
-  let date=t?t.date:(mkey(todayISO())===cur?todayISO():cur+"-01");
+function openSheet(t,preCat){
+  const edit=!!t;const firstCat=t?t.cat:preCat||(CATS.hrana?"hrana":"");
+  let date=t?t.date:preCat?todayISO():(mkey(todayISO())===cur?todayISO():cur+"-01");
   let sel=firstCat;
   const chips=GROUPS.map(G=>G.cats.map(([id,name])=>`<button type="button" class="chip" data-c="${id}" style="--gc:var(${G.color})" aria-pressed="${id===sel}">${esc(name)}</button>`).join("")).join("");
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="txForm" role="dialog" aria-label="${edit?"Izmeni trošak":"Novi trošak"}">
@@ -1317,6 +1368,7 @@ function openSheet(t){
    ${!edit&&scanReady()?`<button type="button" class="btn scan" id="f_scan" style="margin-bottom:10px">${CAM}Skeniraj QR kod računa</button>`:""}
    <div class="amt-in"><input id="f_amt" inputmode="decimal" placeholder="0,00" autocomplete="off" value="${t?nf.format(t.amount):""}"><span>€</span></div>
    <div class="lbl" style="margin-bottom:8px">Kategorija</div><div class="chips">${chips}</div>
+   <div class="inrow" id="f_gwrap"${isGold(sel)?"":" hidden"}><label class="lbl" for="f_g">Koliko grama zlata</label><input id="f_g" inputmode="decimal" autocomplete="off" placeholder="npr. 1 ili 2,5" value="${t&&t.grams?gf.format(t.grams):""}"><div class="note num" id="f_gp" style="margin:2px 0 0"></div></div>
    <div class="inrow"><label class="lbl" for="f_desc">Opis</label><input id="f_desc" maxlength="80" placeholder="npr. Lidl, struja, Netflix" value="${esc(t?t.desc:"")}"></div>
    <div class="inrow"><label class="lbl" for="f_date">Datum</label><input id="f_date" type="date" value="${date}"></div>
    ${accounts.length?`<div class="inrow"><label class="lbl" for="f_acc">Plaćeno sa</label><select id="f_acc">${accOptions(t?t.account||"":(accounts.some(a=>a.id===lastAcc)?lastAcc:""),true)}</select></div>`:""}
@@ -1327,10 +1379,11 @@ function openSheet(t){
   const close=()=>$("#layer").innerHTML="";
   $("#scrim").onclick=e=>{if(e.target.id==="scrim")close()};
   $("#f_cancel").onclick=close;
-  document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{sel=b.dataset.c;document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+  document.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{sel=b.dataset.c;document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));$("#f_gwrap").hidden=!isGold(sel)});
+  const gp=()=>{const a=parseNum($("#f_amt").value),g=gramNum($("#f_g").value);$("#f_gp").textContent=a>0&&g>0?"Cena: "+eur(a/g)+" po gramu":""};gp();$("#f_amt").addEventListener("input",gp);$("#f_g").addEventListener("input",gp);
   if($("#f_scan"))$("#f_scan").onclick=()=>{close();pickReceipt()};
   if($("#txForm [data-kind=inc]"))$("#txForm [data-kind=inc]").onclick=()=>openIncSheet(null);
-  if(!edit)setTimeout(()=>$("#f_amt").focus(),60);
+  if(!edit)setTimeout(()=>{const f=$("#f_amt");if(f)f.focus()},60);
   if(edit){let armed=false;$("#f_del").onclick=async()=>{
     if(!armed){armed=true;$("#f_del").textContent="Dodirni ponovo za brisanje";return}
     try{await store.delTx(t.id);close();toast("Trošak obrisan")}catch(e){$("#f_err").textContent=errMsg(e)}}}
@@ -1339,11 +1392,12 @@ function openSheet(t){
     if(isNaN(a)||a<=0){$("#f_err").textContent="Unesi iznos veći od nule, npr. 12,50.";return}
     if(!CATS[sel]){$("#f_err").textContent="Izaberi kategoriju.";return}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$("#f_err").textContent="Izaberi datum.";return}
+    let grams=0;if(isGold(sel)&&$("#f_g").value.trim()){grams=gramNum($("#f_g").value);if(!(grams>0)){$("#f_err").textContent="Grame upiši kao broj, npr. 1 ili 2,5.";return}}
     const id=t?t.id:("t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-    const rec={id,date:d,month:mkey(d),cat:sel,desc:$("#f_desc").value.trim().slice(0,80),amount:Math.round(a*100)/100,created:t?t.created:Date.now(),account:$("#f_acc")?$("#f_acc").value:(t&&t.account)||"",...(t&&t.sub?{sub:t.sub}:{})};
+    const rec={id,date:d,month:mkey(d),cat:sel,desc:$("#f_desc").value.trim().slice(0,80),amount:Math.round(a*100)/100,created:t?t.created:Date.now(),account:$("#f_acc")?$("#f_acc").value:(t&&t.account)||"",...(t&&t.sub?{sub:t.sub}:{}),...(grams?{grams}:{})};
     if(!t&&rec.account){lastAcc=rec.account;try{localStorage.setItem("budzet-lastacc",lastAcc)}catch(e){}}
     const fm=e.target;if(fm._busy)return;fm._busy=true;
-    try{await store.setTx(rec);close();toast(edit?"Izmene sačuvane":"Trošak dodat");if(rec.month!==cur){cur=rec.month;picked=true;render()}}
+    try{await store.setTx(rec);close();toast(edit?"Izmene sačuvane":"Trošak dodat");if(rec.month!==cur&&!(tab==="racuni"&&accView==="zlato")){cur=rec.month;picked=true;render()}}
     catch(err){fm._busy=false;$("#f_err").textContent=errMsg(err)}};
 }
 function errMsg(e){const c=e&&e.code;
@@ -1371,6 +1425,13 @@ $("#main").addEventListener("click",e=>{
   const rc=e.target.closest("[data-rcpt]");if(rc){const r=receipts.find(x=>x.id===rc.dataset.rcpt);if(r)openReceiptDetail(r);return}
   const tv=e.target.closest("[data-txv]");if(tv){txView=tv.dataset.txv;render();return}
   if(e.target.closest("[data-scan]")){pickReceipt();return}
+  const av=e.target.closest("[data-accv]");if(av){accView=av.dataset.accv;render();return}
+  const gd=e.target.closest("[data-gold]");if(gd){const [k,id]=gd.dataset.gold.split(":");
+    if(k==="z"){const z=gold.find(x=>x.id===id);if(z)openGoldSheet(z)}
+    else{const t=txs.find(x=>x.id===id);if(t){const r=t.receipt&&receipts.find(x=>x.id===t.receipt);if(r)openReceiptDetail(r);else{openSheet(t);if(!t.grams)setTimeout(()=>{const f=$("#f_g");if(f)f.focus()},60)}}}
+    return}
+  if(e.target.closest("#goldNew")){openSheet(null,goldCat());return}
+  if(e.target.closest("#goldOld")){openGoldSheet(null);return}
   const ac=e.target.closest("[data-acc]");if(ac){const a=accounts.find(x=>x.id===ac.dataset.acc);if(a)openAccountSheet(a);return}
   const sb=e.target.closest("[data-sub]");if(sb){const x=subs.find(y=>y.id===sb.dataset.sub);if(x)openSubSheet(x);return}
   const tr=e.target.closest("[data-tr]");if(tr){const r=transfers.find(x=>x.id===tr.dataset.tr);if(r)openTransferSheet(r);return}
@@ -1448,7 +1509,7 @@ async function openBudget(FB,bid){
     if(d.migrating&&d.owner===user.uid){showBusy("Završavam prenos podataka…");await migrateLegacy(FB,user.uid,bid)}}catch(e){}
   BID=bid;document.body.classList.remove("nologin");
   planDirty={};planDirtyKey="";
-  months={};txs=[];uplate=[];accounts=[];transfers=[];subs=[];receipts=[];ruleMap={};
+  months={};txs=[];uplate=[];accounts=[];transfers=[];subs=[];receipts=[];ruleMap={};gold=[];
   Object.keys(ready).forEach(k=>ready[k]=false);picked=false;tab="pregled";txView="troskovi";window.scrollTo(0,0);render();
   const base="budgets/"+bid+"/";const clean=d=>JSON.parse(JSON.stringify(d));
   const col=(c,fn,k)=>unsubs.push(FB.onSnapshot(FB.collection(FB.db,base+c),s=>fn(s.docs.map(d=>({...d.data(),id:d.id}))),e=>{console.error(c,e);ready[k]=true;render()}));
@@ -1469,6 +1530,7 @@ async function openBudget(FB,bid){
   col("months",a=>{const o={};a.forEach(d=>{const{id,...rest}=d;o[id]=rest});months=o;ready.m=true;pickStart();render()},"m");
   col("tx",a=>{txs=a;ready.t=true;render()},"t");
   col("uplate",a=>{uplate=a;ready.u=true;render()},"u");
+  col("zlato",a=>{gold=a;if(tab==="racuni")render()},"z");
   col("catrules",a=>{const o={};a.forEach(x=>{if(x.k&&x.sub)o[x.k]=x.sub});ruleMap=o},"c");
 }
 function start(){
@@ -1493,7 +1555,7 @@ function settingsCard(){
 function bindSettings(){
   const FB=window.__fb;if(!$("#bkExport"))return;
   const nm=$("#bd_name");nm.onchange=async()=>{const v=nm.value.trim().slice(0,40);if(!v||v===budgetDoc.name)return;try{await store.setBudget({name:v});toast("Naziv sačuvan")}catch(e){$("#bdErr").textContent=errMsg(e)}};
-  $("#bkExport").onclick=()=>{const data={months:Object.entries(months).map(([id,v])=>({...v,id})),tx:txs,uplate,accounts,transfers,subs,receipts,cats:CATDEF,incomeSources:INC,receiptMap:budgetDoc.receiptMap||{},
+  $("#bkExport").onclick=()=>{const data={months:Object.entries(months).map(([id,v])=>({...v,id})),tx:txs,uplate,accounts,transfers,subs,receipts,zlato:gold,cats:CATDEF,incomeSources:INC,receiptMap:budgetDoc.receiptMap||{},
       catrules:Object.entries(ruleMap).map(([k,sub])=>({id:hashKey(k),k,sub}))};
     const blob=new Blob([JSON.stringify({app:"budzetiranje",version:2,exported:todayISO(),data},null,1)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="budzet-kopija-"+todayISO()+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
@@ -1504,7 +1566,7 @@ function bindSettings(){
       if(Array.isArray(d.incomeSources)&&d.incomeSources.length&&d.incomeSources.every(x=>x&&x.id&&x.name))bd.incomeSources=d.incomeSources;
       if(d.receiptMap&&typeof d.receiptMap==="object"&&Object.keys(d.receiptMap).length)bd.receiptMap=d.receiptMap;
       if(Object.keys(bd).length)ops.push(["upd","",bd]);
-      for(const c of ["months","tx","uplate","accounts","transfers","subs","receipts","catrules"])for(const r of (d[c]||[])){if(!r||!r.id)continue;const {id,...rest}=r;
+      for(const c of ["months","tx","uplate","accounts","transfers","subs","receipts","zlato","catrules"])for(const r of (d[c]||[])){if(!r||!r.id)continue;const {id,...rest}=r;
         ops.push(["set",c+"/"+id,c==="months"?rest:{...rest,id}]);if(c!=="catrules")n++}
     }catch(e){$("#bkErr").textContent="Fajl nije ispravna rezervna kopija.";return}
     try{await store.batch(ops);toast(n+" zapisa uvezeno")}catch(e){$("#bkErr").textContent=errMsg(e)}};inp.click()};
