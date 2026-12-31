@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#1b2742">
+<meta name="theme-color" content="#f2f0ec">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,7 +15,7 @@
 /* ======================================================================
    PODEŠAVANJE — ovde nalepi svoje podatke (vidi UPUTSTVO.md, korak 3 i 5)
    ====================================================================== */
-const APP_VERSION="2.3.4";
+const APP_VERSION="2.4.0";
 const CONFIG={
   firebase:{
     apiKey:"AIzaSyBsZ-QvIoqN-8nE1gPoohUtGZqHvhHjgGM",
@@ -48,30 +48,32 @@ if(CONFIG.firebase.apiKey){
 </script>
 <title>Budžetiranje</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
 /* Layout: single phone column, sticky month header, content tabs, fixed bottom tab bar + floating add button */
 :root{
-  --bg:#eef1f6; --surface:#ffffff; --surface2:#f5f7fb; --ink:#16203a; --muted:#66708a; --line:#dde2ec;
-  --head:#1b2742; --head-ink:#ffffff; --head-muted:#aab5cf;
-  --g1:#2f5fb3; --g2:#d27c12; --g3:#2a8753;
-  --ok:#2a8753; --warn:#d27c12; --bad:#c9352b;
-  --ok-bg:#e3f3ea; --warn-bg:#fcefdc; --bad-bg:#fbe5e3; --info-bg:#e5edfb; --soft-bg:#fff7e0; --soft:#a8790a;
-  --display:"Bricolage Grotesque", "Figtree", system-ui, sans-serif;
-  --body:"Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bg:#f2f0ec; --surface:#f5f3ef; --surface2:#ebe8e2; --ink:#1b1a18; --muted:#6b665f; --line:#dfdad2;
+  --head:#2b2926; --head-ink:#fff; --head-muted:#bdb7ae;
+  --g1:#f26419; --g2:#8c7f70; --g3:#3a3733; --link:#b9430a; --on:#ffffff; --glow:rgba(242,100,25,.35);
+  --hi:#ffffff; --lo:rgba(120,108,92,.22); --lo2:rgba(120,108,92,.28);
+  --ok:#23794c; --warn:#a4640a; --bad:#c9302c;
+  --ok-bg:#e0eee3; --warn-bg:#fbe9d2; --bad-bg:#f9e0dc; --info-bg:#fce8db; --soft-bg:#f6eed6; --soft:#85660c;
+  --display:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; --body:var(--display); color-scheme:light;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0c1120; --surface:#151c2f; --surface2:#1b2339; --ink:#e8ecf5; --muted:#94a0bb; --line:#263049;
-  --head:#111a2e; --head-ink:#ffffff; --head-muted:#8f9bb8;
-  --g1:#6d98ea; --g2:#f0a447; --g3:#4fbf82;
-  --ok:#4fbf82; --warn:#f0a447; --bad:#f06b60;
-  --ok-bg:#16322a; --warn-bg:#3a2a14; --bad-bg:#3d1c1c; --info-bg:#1a2745; --soft-bg:#332b12; --soft:#e8c35a; color-scheme:dark}}
+  --bg:#19191b; --surface:#1f1f22; --surface2:#29292d; --ink:#f3f1ed; --muted:#a5a099; --line:#323236;
+  --head:#3a3a3f; --head-ink:#fff; --head-muted:#a5a099;
+  --g1:#ff7a33; --g2:#a89a8a; --g3:#e6e0d7; --link:#ff9256; --on:#1a1310; --glow:rgba(255,110,40,.28);
+  --hi:rgba(255,255,255,.055); --lo:rgba(0,0,0,.55); --lo2:rgba(0,0,0,.6);
+  --ok:#5cc58c; --warn:#f0ad55; --bad:#ff7d72;
+  --ok-bg:#1d3328; --warn-bg:#3a2c17; --bad-bg:#422220; --info-bg:#3a271b; --soft-bg:#34301b; --soft:#e3c566; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0c1120; --surface:#151c2f; --surface2:#1b2339; --ink:#e8ecf5; --muted:#94a0bb; --line:#263049;
-  --head:#111a2e; --head-ink:#ffffff; --head-muted:#8f9bb8;
-  --g1:#6d98ea; --g2:#f0a447; --g3:#4fbf82;
-  --ok:#4fbf82; --warn:#f0a447; --bad:#f06b60;
-  --ok-bg:#16322a; --warn-bg:#3a2a14; --bad-bg:#3d1c1c; --info-bg:#1a2745; --soft-bg:#332b12; --soft:#e8c35a; color-scheme:dark}
+  --bg:#19191b; --surface:#1f1f22; --surface2:#29292d; --ink:#f3f1ed; --muted:#a5a099; --line:#323236;
+  --head:#3a3a3f; --head-ink:#fff; --head-muted:#a5a099;
+  --g1:#ff7a33; --g2:#a89a8a; --g3:#e6e0d7; --link:#ff9256; --on:#1a1310; --glow:rgba(255,110,40,.28);
+  --hi:rgba(255,255,255,.055); --lo:rgba(0,0,0,.55); --lo2:rgba(0,0,0,.6);
+  --ok:#5cc58c; --warn:#f0ad55; --bad:#ff7d72;
+  --ok-bg:#1d3328; --warn-bg:#3a2c17; --bad-bg:#422220; --info-bg:#3a271b; --soft-bg:#34301b; --soft:#e3c566; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{background:var(--bg)}
 body{color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;-webkit-font-smoothing:antialiased}
@@ -177,8 +179,6 @@ tr:last-child td{border-bottom:0}
 .money:focus-within{border-color:var(--g1)}
 .btn{border:0;border-radius:14px;padding:14px 16px;font-weight:700;font-size:16px;width:100%}
 .btn.primary{background:var(--head);color:#fff}
-:root[data-theme="dark"] .btn.primary{background:var(--g1)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.primary{background:var(--g1)}}
 .btn.ghost{background:var(--surface2);color:var(--ink)}
 .btn.danger{background:var(--bad-bg);color:var(--bad)}
 
@@ -351,12 +351,183 @@ body{overscroll-behavior-y:none}
 .acc-hist{padding:0 10px;margin-bottom:10px}
 .crow[data-catv]{cursor:pointer}
 .crow[data-catv]:active{background:var(--surface2)}
+/* ===== 2.4: meki izgled (ispupčene i udubljene površine, narandžasta) ===== */
+:root{
+  --up:-6px -6px 14px var(--hi),7px 8px 18px var(--lo);
+  --up-s:-3px -3px 7px var(--hi),3px 4px 9px var(--lo);
+  --in:inset 2px 2px 5px var(--lo2),inset -2px -2px 5px var(--hi);
+}
+.top{background:var(--bg);color:var(--ink);padding:12px 16px 12px}
+.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.brand b{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.brand b::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--g1);margin-left:3px}
+.theme{width:64px;height:34px;border:0;border-radius:999px;background:var(--bg);box-shadow:var(--in);padding:4px;display:flex;position:relative}
+.theme::before{content:"";position:absolute;inset:-5px 0}
+.theme i{width:26px;height:26px;border-radius:50%;background:var(--surface);box-shadow:var(--up-s);display:grid;place-items:center;color:var(--g1);transition:transform .25s}
+.theme svg{width:15px;height:15px}.theme .moon{display:none}
+.theme[aria-checked="true"] i{transform:translateX(30px)}
+.theme[aria-checked="true"] .sun{display:none}.theme[aria-checked="true"] .moon{display:block}
+.mbtn{width:44px;height:44px;background:var(--surface);color:var(--ink);box-shadow:var(--up-s)}
+.mlabel .eyebrow{letter-spacing:0;text-transform:none;font-size:13px;color:var(--muted)}
+.mlabel h1{font-weight:700;letter-spacing:-.03em}
+main{padding:12px 18px 20px;gap:22px}
+.card,.hero,.kpi,.group,.txlist,.acc-list{background:var(--surface);border:0;box-shadow:var(--up)}
+.card,.hero,.group{border-radius:28px}.card{padding:20px}.hero{padding:22px}
+.kpis{gap:16px}.kpi{border-radius:22px;padding:14px 16px}.txlist,.acc-list{border-radius:24px}
+.sheet .txlist,.card .txlist,.acc-hist{box-shadow:var(--in);background:var(--bg)}
+.lbl,.ghead h3,.day,.sub-h h3,.ce-gh,th{letter-spacing:0;text-transform:none;font-size:13px}
+.sec-title{font-weight:700;font-size:18px;letter-spacing:-.02em}
+.hero .big{font-weight:700;font-size:48px;letter-spacing:-.045em}
+.kpi b,.acc .amt,.amt-in input{letter-spacing:-.03em;font-weight:700}
+.meter{height:14px;border-radius:999px;background:var(--bg);box-shadow:var(--in);padding:3px}
+.meter i{border-radius:999px}
+.bar{height:10px;border-radius:999px;background:var(--bg);box-shadow:var(--in);padding:2px}.bar i{border-radius:999px}
+.ghead{border-left:0;padding:18px 20px 12px;align-items:center}
+.ghead h3{font-size:15px;color:var(--ink);display:flex;align-items:center;gap:9px}
+.ghead h3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--gc);flex:none}
+.crow{padding:14px 20px}
+.tx .ic,.acc .ic{background:var(--surface);color:var(--gc);box-shadow:var(--up-s);border-radius:13px;width:40px;height:40px}
+.tx,.acc{padding:14px 16px}
+.money,.inrow input,.inrow select,.login input,#gsearch,#bd_name,#bd_code,#nb_code,.ce-name,.ce-opts select,.ce-del select,.rv-name,.rv-bot select,.rv-map select,.copyarea,.switch,.rv-it{background:var(--bg);border-color:transparent;box-shadow:var(--in);border-radius:14px}
+.money:focus-within{border-color:var(--g1)}
+.btn{border-radius:18px;font-weight:600;box-shadow:var(--up-s);transition:box-shadow .12s}
+.btn.primary,.btn.ghost{background:var(--surface);color:var(--ink)}
+.btn.primary{color:var(--link);border:1.5px solid var(--g1)}
+.btn.scan{background:var(--g1);color:var(--on)}
+.btn.inc-btn{background:var(--ok);color:var(--on);border-color:transparent}
+.btn:active,.mbtn:active,.chip:active,.srow-pay:active{box-shadow:var(--in)}
+.linkbtn{color:var(--link);font-weight:600;padding:8px 0;margin-block:-8px}.linkbtn.danger-link{color:var(--bad)}
+.seg{background:var(--bg);border:0;box-shadow:var(--in);border-radius:999px;padding:5px}
+.seg button{border-radius:999px;font-weight:600;min-height:40px}
+.seg button[aria-selected="true"]{background:var(--surface);box-shadow:var(--up-s)}
+.chip{border-color:transparent;background:var(--surface);box-shadow:var(--up-s);padding:10px 15px}
+.chip[aria-pressed="true"]{color:var(--on);box-shadow:none}
+.chips{gap:11px}
+.switch input{background:var(--bg);box-shadow:var(--in)}
+.switch input::after{background:var(--surface);box-shadow:var(--up-s)}.switch input:checked{background:var(--g1);box-shadow:none}
+.srow{border:0;border-radius:18px;background:var(--bg);box-shadow:var(--in)}
+.srow-main{padding:12px 8px 12px 14px}.srow .sday{background:var(--surface);box-shadow:var(--up-s)}
+.srow-pay{align-self:center;margin:8px 10px 8px 0;min-height:42px;border:0;border-radius:13px;background:var(--surface);color:var(--link);box-shadow:var(--up-s);font-weight:700}
+.sublist{gap:12px}.subs{border-left-style:solid;border-left-width:1px}
+.srow-pay.done{color:var(--ok)}.srow-pay.armed{color:var(--bad)}
+.ce-group{border:0;border-radius:20px;box-shadow:var(--up-s);padding:14px}
+.main-tabs-gap{height:0}
+.tabs{background:var(--bg);border:0;padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px))}
+.tabs-in{background:var(--surface);border-radius:26px;box-shadow:var(--up);padding:6px 4px;max-width:512px}
+.tab{min-height:48px;justify-content:center}
+.tab[aria-current="page"]{color:var(--link)}
+.fab{background:var(--g1);color:var(--on);width:58px;height:58px;margin-top:-30px;box-shadow:0 8px 18px var(--glow),inset 1px 1px 2px rgba(255,255,255,.4)}
+.app{padding-bottom:calc(120px + env(safe-area-inset-bottom,0px))}
+.sheet{background:var(--surface);border-radius:32px 32px 0 0;padding-inline:20px}
+.sheet h2{font-weight:700;letter-spacing:-.02em}
+.scrim{background:rgba(20,18,16,.42)}
+.toast{bottom:calc(112px + env(safe-area-inset-bottom,0px));border-radius:999px}
+.upd{color:var(--on);box-shadow:0 8px 18px var(--glow)}
+.banner{border-radius:18px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(--g1)}
+@media (max-width:360px){.hero .big{font-size:40px}main{padding-inline:14px}}
+@media (prefers-reduced-motion: reduce){.theme i,.btn{transition:none}}
+.card[style*="border-left"]{border-left:0!important}
+.bar{--warn:#e6a11c}
+/* okretanje cifara */
+.rd{display:inline-block;position:relative;clip-path:inset(0 -.12em)}
+.rd>i{visibility:hidden;font-style:normal}
+.rd>span{position:absolute;left:0;top:0;will-change:transform}
+.rd>span>b{display:block!important;font:inherit!important;margin:0!important;letter-spacing:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* listanje kartica na Pregledu */
+.deckwrap{margin:-12px -18px 0}
+.deck{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:12px 30px 26px;scrollbar-width:none;overscroll-behavior-x:contain}
+.deck::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;min-width:0;scroll-snap-align:center;scroll-snap-stop:always;display:flex}
+.slide>*{flex:1;min-width:0;will-change:transform}
+.slide>.card{display:flex;flex-direction:column;padding:22px}.slide>.card>.num:not(.acc-sum){font-size:40px!important;font-weight:700!important;letter-spacing:-.045em;margin-top:6px}
+.slide .acc-sum{margin-top:auto;padding-top:14px;flex-direction:column;gap:6px}
+.slide .hero .big{font-size:44px}.slide .hero{display:flex;flex-direction:column}.slide .hero .meter{margin-top:auto}
+.slide>.kpis{grid-template-columns:1fr;gap:0;background:var(--surface);border-radius:28px;box-shadow:var(--up);padding:8px 22px}
+.slide .kpi{background:none;box-shadow:none;border-radius:0;padding:14px 0;align-self:center}
+.slide .kpi+.kpi{border-top:1px solid var(--line)}.slide .kpi b{font-size:28px}
+.dots{display:flex;justify-content:center;margin-top:-14px}
+.dots button{border:0;background:none;padding:12px 5px;display:grid}
+.dots i{display:block;width:8px;height:8px;border-radius:999px;background:var(--muted);opacity:.4;transition:width .25s,background .25s,opacity .25s}
+.dots [aria-current="true"] i{width:26px;background:var(--g1);opacity:1}
+@media (max-width:360px){.deckwrap{margin-inline:-14px}.deck{padding-inline:24px}.slide .hero .big,.slide>.card>.num:not(.acc-sum){font-size:36px!important}}
+@media (prefers-reduced-motion: reduce){.dots i{transition:none}}
 </style>
-
+<script>
+/* svetlo/tamno: pamti se na ovom uređaju; bez izbora prati telefon */
+(()=>{const R=document.documentElement,K="moni-tema",sys=matchMedia("(prefers-color-scheme: dark)");
+ let t=null;try{t=localStorage.getItem(K)}catch(e){}if(t==="dark"||t==="light")R.dataset.theme=t;
+ const dark=()=>R.dataset.theme?R.dataset.theme==="dark":sys.matches;
+ const sync=()=>{document.querySelector('meta[name="theme-color"]').content=dark()?"#19191b":"#f2f0ec";const b=document.getElementById("themeBtn");if(b)b.setAttribute("aria-checked",dark())};
+ sync();sys.addEventListener("change",sync);
+ document.addEventListener("DOMContentLoaded",()=>{sync();document.getElementById("themeBtn").addEventListener("click",()=>{const n=dark()?"light":"dark";R.dataset.theme=n;try{localStorage.setItem(K,n)}catch(e){}sync()})})})();
+/* listanje kartica: samo premešta gotove kartice, pamti koja je bila otvorena */
+document.addEventListener("DOMContentLoaded",()=>{
+ const main=document.getElementById("main"),still=matchMedia("(prefers-reduced-motion: reduce)");let at=0;
+ const run=()=>{
+  if(document.getElementById("viewName").textContent!=="Pregled"||main.querySelector(".deck"))return;
+  const hero=main.querySelector(":scope>.hero");if(!hero)return;
+  const money=[...main.querySelectorAll(":scope>.card")].find(c=>c.querySelector(':scope>.num[style*="font-size:28px"]')),kp=main.querySelector(":scope>.kpis");
+  const items=[[hero,"Ostaje ovog meseca"],[money,"Novac na računima"],[kp,"Plan i investiranje"]].filter(x=>x[0]);if(items.length<2)return;
+  const wrap=document.createElement("section"),deck=document.createElement("div"),dots=document.createElement("div");
+  wrap.className="deckwrap";deck.className="deck";dots.className="dots";deck.tabIndex=0;deck.setAttribute("role","group");deck.setAttribute("aria-label","Kartice pregleda, prevuci levo ili desno");
+  hero.before(wrap);
+  const slides=items.map(([el,name],i)=>{const s=document.createElement("div");s.className="slide";s.append(el);deck.append(s);
+   const b=document.createElement("button");b.type="button";b.setAttribute("aria-label",name);b.append(document.createElement("i"));b.onclick=()=>go(i);dots.append(b);
+   s.addEventListener("click",e=>{if(i!==at){e.stopPropagation();e.preventDefault();go(i)}},true);return s});
+  wrap.append(deck,dots);
+  const step=()=>slides[1].offsetLeft-slides[0].offsetLeft;
+  const go=i=>deck.scrollTo({left:i*step(),behavior:still.matches?"auto":"smooth"});
+  const paint=()=>{const p=deck.scrollLeft/(step()||1);
+   items.forEach(([el],i)=>{const d=Math.max(-1,Math.min(1,i-p)),a=Math.abs(d);
+    el.style.transform=still.matches||a<.002?"":`perspective(900px) translateX(${-d*26}px) rotateY(${-d*16}deg) scale(${1-a*.07})`;el.style.opacity=1-a*.45});
+   at=Math.max(0,Math.min(items.length-1,Math.round(p)));
+   [...dots.children].forEach((b,i)=>b.setAttribute("aria-current",i===at))};
+  let q=0;const ask=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;if(deck.isConnected)paint()})};
+  at=Math.min(at,items.length-1);deck.scrollLeft=at*step();paint();
+  deck.addEventListener("scroll",ask,{passive:true});
+  const ro=new ResizeObserver(()=>{if(!deck.isConnected)return ro.disconnect();ask()});ro.observe(deck);
+ };
+ new MutationObserver(run).observe(main,{childList:true});run();
+});
+/* brojevi se okreću kad se iznos promeni; tekst posle animacije ostaje običan */
+document.addEventListener("DOMContentLoaded",()=>{
+ const main=document.getElementById("main"),seen={},still=matchMedia("(prefers-reduced-motion: reduce)"),STEP=45,DUR=750;
+ const val=s=>{const n=+s.replace(/[^\d]/g,"");return /[-−]/.test(s)?-n:n};
+ const roll=(el,s)=>{
+  const od=s.from.replace(/\D/g,""),nd=s.to.replace(/\D/g,""),up=val(s.to)>=val(s.from),ago=performance.now()-s.t;
+  const w=document.createElement("span");w.setAttribute("aria-hidden","true");let k=0;
+  for(const ch of s.to){
+   if(!/\d/.test(ch)){w.append(ch);continue}
+   const a=+(od[od.length-nd.length+k]||0),b=+ch,pos=k++;
+   if(a===b){w.append(ch);continue}
+   const q=[a];while(q[q.length-1]!==b)q.push((q[q.length-1]+(up?1:9))%10);
+   if(!up)q.reverse();
+   const d=document.createElement("span"),g=document.createElement("i"),c=document.createElement("span");
+   d.className="rd";g.textContent=ch;q.forEach(x=>{const e=document.createElement("b");e.textContent=x;c.append(e)});d.append(g,c);w.append(d);
+   const far=`translateY(${-(q.length-1)/q.length*100}%)`,z="translateY(0)";
+   c.animate({transform:up?[z,far]:[far,z]},{duration:DUR,delay:pos*STEP-ago,easing:"cubic-bezier(.2,.8,.2,1)",fill:"both"});
+  }
+  const sr=document.createElement("span");sr.className="sr";sr.textContent=s.to;el.replaceChildren(w,sr);
+  setTimeout(()=>{if(el.isConnected)el.textContent=s.to},Math.max(0,s.end-performance.now())+60);
+ };
+ const run=()=>{
+  const view=document.getElementById("viewName").textContent;
+  main.querySelectorAll('.hero .big,.card>.num[style*="font-size:28px"],.kpi b').forEach((el,i)=>{
+   if(el.children.length)return;const to=el.textContent,key=view+i;if(!/\d/.test(to))return;
+   let s=seen[key];const now=performance.now();
+   if(!s||s.to!==to)s=seen[key]={from:s?s.to:to.replace(/\d/g,"0").replace(/[-−]/,""),to,t:now,end:now+DUR+to.replace(/\D/g,"").length*STEP};
+   if(!still.matches&&now<s.end)roll(el,s);
+  })};
+ new MutationObserver(run).observe(main,{childList:true});run();
+});
+</script>
 </head>
 <body>
 <div class="app">
   <header class="top">
+    <div class="brand"><b>Moni</b><button class="theme" id="themeBtn" type="button" role="switch" aria-checked="false" aria-label="Tamni režim"><i><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></i></button></div>
     <div class="top-row">
       <button class="mbtn" id="prevM" aria-label="Prethodni mesec">‹</button>
       <div class="mlabel"><div class="eyebrow" id="viewName">Pregled</div><h1 id="monthTitle">—</h1></div>
