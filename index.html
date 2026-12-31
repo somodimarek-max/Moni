@@ -15,7 +15,7 @@
 /* ======================================================================
    PODEŠAVANJE — ovde nalepi svoje podatke (vidi UPUTSTVO.md, korak 3 i 5)
    ====================================================================== */
-const APP_VERSION="2.4.0";
+const APP_VERSION="2.4.1";
 const CONFIG={
   firebase:{
     apiKey:"AIzaSyBsZ-QvIoqN-8nE1gPoohUtGZqHvhHjgGM",
@@ -782,14 +782,8 @@ function viewOverview(c){
   h+=`<section class="card"><h2 class="sec-title">Pravilo 50 / 30 / 20</h2><div class="tbl-wrap"><table class="num"><thead><tr><th>Grupa</th><th>Prep.</th><th>Plan</th><th>Potroš.</th><th>Razlika</th></tr></thead><tbody>`;
   GROUPS.forEach(G=>{const p=c.inc?c.g[G.id].b/c.inc:0,d=p-G.rec;const bad=G.id==="invest"?d<0:d>0;
     h+=`<tr><td style="color:var(${G.color});font-weight:700">${G.rule}</td><td>${pct(G.rec)}</td><td>${pct(p)}</td><td>${pct(c.inc?c.g[G.id].s/c.inc:0)}</td><td class="${bad?"pos":"neg"}">${d>0?"+":""}${pct(d)}</td></tr>`});
-  h+=`<tr><td style="font-weight:700">Keš</td><td>–</td><td>${pct(c.inc?(c.inc-c.plan)/c.inc:0)}</td><td></td><td></td></tr></tbody></table></div>
+  h+=`</tbody></table></div>
   <p class="note">Kod potreba i želja je bolje biti ispod preporuke, kod štednje iznad.</p></section>`;
-  // cash
-  h+=`<section class="card"><h2 class="sec-title">Keš rezerva</h2>
-   <div class="kv"><span>Keš ovog meseca</span><b class="num">${eur(c.kes)}</b></div>
-   <div class="kv"><span>Pokriva osnovne troškove</span><b class="num">${pf.format(c.pokriva)} meseci</b></div>
-   <div class="kv"><span>Ukupna štednja (investicije + keš)</span><b class="num">${pct(c.stednja)}</b></div>
-   <p class="note">Keš = prihod − veće od (plan, stvarno potrošeno). Ako prekoračiš budžet, keš se smanjuje.</p></section>`;
   return h;
 }
 function txSeg(){return `<div class="seg" role="tablist"><button type="button" role="tab" data-txv="troskovi" aria-selected="${txView==="troskovi"}">Troškovi</button><button type="button" role="tab" data-txv="namirnice" aria-selected="${txView==="namirnice"}">Namirnice</button></div>`}
