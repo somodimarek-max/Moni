@@ -15,7 +15,7 @@
 /* ======================================================================
    PODEŠAVANJE — ovde nalepi svoje podatke (vidi UPUTSTVO.md, korak 3 i 5)
    ====================================================================== */
-const APP_VERSION="2.3.3";
+const APP_VERSION="2.3.4";
 const CONFIG={
   firebase:{
     apiKey:"AIzaSyBsZ-QvIoqN-8nE1gPoohUtGZqHvhHjgGM",
@@ -412,7 +412,7 @@ function openCatEditor(){
   ed={inc:INC.map(x=>({...x})),groups:GMETA.map(m=>{const g=CATDEF.find(x=>x.id===m.id)||{cats:[]};return{id:m.id,cats:(g.cats||[]).map(c=>({...c}))}}),deleted:[]};
   renderCatEditor();
 }
-function usage(id){return{tx:txs.filter(t=>t.cat===id).length,subs:subs.filter(s=>(s.cat||"pretplate")===id).length}}
+function usage(id){return{tx:txs.filter(t=>t.cat===id).length,subs:subs.filter(s=>(s.cat||"pretplate")===id).length,plan:Object.values(months).filter(m=>+(m.budgets||{})[id]>0).length}}
 function renderCatEditor(){
   const y=$("#layer .sheet")?$("#layer .sheet").scrollTop:0;
   const all=ed.groups.flatMap(g=>g.cats);
@@ -430,9 +430,10 @@ function renderCatEditor(){
       <select data-move="${gi}:${ci}" aria-label="Premesti u grupu">${GMETA.map((m,mi)=>`<option value="${mi}"${mi===gi?" selected":""}>${m.rule}</option>`).join("")}</select>
       <button type="button" class="rv-x" data-cdel="${gi}:${ci}" aria-label="Obriši kategoriju">×</button></div></div>`});
     h+=`<button type="button" class="linkbtn" data-cadd="${gi}" style="margin:6px 2px 4px">+ Dodaj kategoriju</button></div>`});
-  const needMove=ed.deleted.filter(d=>d.use.tx||d.use.subs);
-  if(needMove.length){h+=`<div class="ce-del"><div class="lbl" style="margin-bottom:6px">Obrisane kategorije sa troškovima</div>`;
-    needMove.forEach((d,i)=>{h+=`<div class="inrow"><label class="lbl" for="mv_${i}">„${esc(d.name)}“ (${d.use.tx} troškova${d.use.subs?", "+d.use.subs+" stavki":""}) premesti u</label>
+  const needMove=ed.deleted.filter(d=>d.use.tx||d.use.subs||d.use.plan);
+  needMove.forEach(d=>{if(!all.some(c=>c.id===d.target))d.target=(all[0]||{}).id});
+  if(needMove.length){h+=`<div class="ce-del"><div class="lbl" style="margin-bottom:6px">Obrisane kategorije sa troškovima ili planom</div>`;
+    needMove.forEach((d,i)=>{h+=`<div class="inrow"><label class="lbl" for="mv_${i}">„${esc(d.name)}“ (${d.use.tx} troškova${d.use.subs?", "+d.use.subs+" stavki":""}${d.use.plan?", plan":""}) premesti u</label>
       <select id="mv_${i}" data-mvto="${esc(d.id)}">${all.map(c=>`<option value="${c.id}"${c.id===d.target?" selected":""}>${esc(c.name)}</option>`).join("")}</select></div>`});
     h+=`</div>`}
   h+=`<div class="err" id="ce_err"></div><div class="actions"><button class="btn primary" type="submit">Sačuvaj kategorije</button><button class="btn ghost" type="button" id="ce_cancel">Otkaži</button></div></form></div>`;
@@ -459,13 +460,19 @@ function renderCatEditor(){
     const incomeSources=ed.inc.map(x=>({id:x._new?slug(x.name)+"_"+x.id.slice(-4):x.id,name:x.name.trim().slice(0,30)}));
     if(all2.some(c=>!c.name.trim())){$("#ce_err").textContent="Svaka kategorija mora imati naziv.";return}
     const names=all2.map(c=>norm(c.name.trim()));if(new Set(names).size!==names.length){$("#ce_err").textContent="Dve kategorije imaju isti naziv.";return}
-    const moves=ed.deleted.filter(d=>(d.use.tx||d.use.subs));
+    const moves=ed.deleted.filter(d=>(d.use.tx||d.use.subs||d.use.plan));
     if(moves.some(d=>!all2.find(c=>c.id===d.target))){$("#ce_err").textContent="Izaberi gde da se premeste troškovi obrisanih kategorija.";return}
-    const cats=ed.groups.map(g=>({id:g.id,cats:g.cats.map(c=>{const o={id:c._new?slug(c.name)+"_"+c.id.slice(-4):c.id,name:c.name.trim().slice(0,30)};if(c.items)o.items=true;return o})}));
+    const newCid={};const cats=ed.groups.map(g=>({id:g.id,cats:g.cats.map(c=>{const o={id:newCid[c.id]=c._new?slug(c.name)+"_"+c.id.slice(-4):c.id,name:c.name.trim().slice(0,30)};if(c.items)o.items=true;return o})}));
     const btn=$("#ceForm .btn.primary");btn.disabled=true;btn.textContent="Čuvam…";
-    try{await store.setBudget({cats,incomeSources});
-      for(const d of moves){for(const t of txs.filter(t=>t.cat===d.id))await store.setTx({...t,cat:d.target});
-        for(const s of subs.filter(s=>(s.cat||"pretplate")===d.id))await store.set("subs",{...s,cat:d.target})}
+    try{const ops=[],mb={};
+      for(const d of moves){const to=newCid[d.target];
+        txs.filter(t=>t.cat===d.id).forEach(t=>ops.push(["set","tx/"+t.id,{...t,cat:to}]));
+        subs.filter(s=>(s.cat||"pretplate")===d.id).forEach(s=>ops.push(["set","subs/"+s.id,{...s,cat:to}]));
+        // plan se seli zajedno sa troškovima, da prošli meseci ostanu isti
+        Object.keys(months).forEach(k=>{const bu=mb[k]||(months[k].budgets||{});if(!(d.id in bu))return;
+          const nb={...bu};nb[to]=Math.round(((+nb[to]||0)+(+nb[d.id]||0))*100)/100;delete nb[d.id];mb[k]=nb})}
+      Object.entries(mb).forEach(([k,budgets])=>ops.push(["set","months/"+k,{...months[k],budgets}]));
+      ops.push(["upd","",{cats,incomeSources}]);await store.batch(ops);
       ed=null;$("#layer").innerHTML="";toast("Kategorije sačuvane")}
     catch(err){btn.disabled=false;btn.textContent="Sačuvaj kategorije";$("#ce_err").textContent=errMsg(err)}};
 }
@@ -477,7 +484,11 @@ const pf=new Intl.NumberFormat("de-DE",{minimumFractionDigits:1,maximumFractionD
 const eur=v=>nf.format(v||0)+" €";
 const pct=v=>isFinite(v)?pf.format((v||0)*100)+"%":"–";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const parseNum=s=>{s=String(s||"").trim().replace(/\s|€/g,"");if(!s)return NaN;if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");return Number(s)};
+const parseNum=s=>{s=String(s||"").trim().replace(/\s|€/g,"");if(!s)return NaN;
+  if(s.includes(",")&&s.lastIndexOf(".")>s.lastIndexOf(","))s=s.replace(/,/g,"");
+  else if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");
+  else if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");
+  return Number(s)};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const mkey=d=>d.slice(0,7);
 const shift=(k,n)=>{let[y,m]=k.split("-").map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+"-"+String(m).padStart(2,"0")};
@@ -505,28 +516,27 @@ let lastAcc="";try{lastAcc=localStorage.getItem("budzet-lastacc")||""}catch(e){}
 
 /* ---------- data access ---------- */
 function incOf(m){if(m&&m.incomes&&typeof m.incomes==="object")return {...m.incomes};return m&&m.income?{[INC[0].id]:+m.income}:{}}
-const incSum=o=>INC.reduce((s,x)=>s+(+o[x.id]||0),0);
 function monthData(k){
   if(months[k])return {...months[k],incomes:incOf(months[k]),_exists:true};
   const keys=Object.keys(months).sort();
   const prev=keys.filter(x=>x<k).pop(), next=keys.find(x=>x>k), src=prev||next;
   const base=src?months[src]:{income:0,budgets:{}};
-  return {incomes:incOf(base),budgets:{...(base.budgets||{})},carry:null,_exists:false};
+  return {incomes:incOf(base),budgets:{...(base.budgets||{})},_exists:false};
 }
-function calc(k,depth=0){
+function calc(k){
   const m=monthData(k),incBy={};let inc=0;
-  uplate.forEach(u=>{if(u.month===k){incBy[u.src]=(incBy[u.src]||0)+(+u.amount||0);inc+=+u.amount||0}});inc=Math.round(inc*100)/100;
+  uplate.forEach(u=>{if(u.month===k){incBy[u.src]=(incBy[u.src]||0)+(+u.amount||0);inc+=+u.amount||0}});
+  // stari prihodi upisani u Planu (pre verzije 2.3) važe samo u mesecu bez ijedne uplate
+  if(months[k]&&!uplate.some(u=>u.month===k))Object.entries(m.incomes).forEach(([id,v])=>{if(+v>0){incBy[id]=+v;inc+=+v}});
+  inc=Math.round(inc*100)/100;
   const spent={};txs.forEach(t=>{if(t.month===k)spent[t.cat]=(spent[t.cat]||0)+(+t.amount||0)});
   const cats={};let plan=0,spentAll=0;
   Object.values(CATS).forEach(c=>{const b=+(m.budgets||{})[c.id]||0,s=spent[c.id]||0;cats[c.id]={b,s};plan+=b;spentAll+=s});
   Object.keys(spent).forEach(id=>{if(!CATS[id])spentAll+=spent[id]});
   const g={};GROUPS.forEach(G=>{g[G.id]={b:0,s:0};G.cats.forEach(([id])=>{g[G.id].b+=cats[id].b;g[G.id].s+=cats[id].s})});
   const kes=inc-Math.max(plan,spentAll);
-  let carry=m.carry;
-  if(typeof carry!=="number"){const pk=shift(k,-1);carry=(months[pk]&&depth<24)?calc(pk,depth+1).ukupnoKes:0}
-  const ukupnoKes=kes+carry;
-  return {m,inc,incBy,cats,g,plan,spent:spentAll,kes,carry,autoCarry:typeof m.carry!=="number",ukupnoKes,
-    ostaje:inc-spentAll,invRate:inc?g.invest.b/inc:0,pokriva:g.osnovni.b?ukupnoKes/g.osnovni.b:0,
+  return {m,inc,incBy,cats,g,plan,spent:spentAll,kes,
+    ostaje:inc-spentAll,invRate:inc?g.invest.b/inc:0,pokriva:g.osnovni.b?kes/g.osnovni.b:0,
     stednja:inc?(g.invest.b+kes)/inc:0};
 }
 function status(b,s){if(!s)return["–","none"];const r=b?s/b:Infinity;if(r>1)return["PREKORAČENO","bad"];if(r>=.9)return["BLIZU LIMITA","warn"];return["U REDU","ok"]}
@@ -582,7 +592,7 @@ function viewOverview(c){
   let acc=0,seg="",leg="";
   Object.values(CATS).forEach(cat=>{const b=c.cats[cat.id].b;if(!b||!c.plan)return;const p=b/c.plan*100;
     seg+=`<circle r="15.915" cx="21" cy="21" fill="none" stroke="var(${cat.group.color})" stroke-opacity="${cat.shade}" stroke-width="6" stroke-dasharray="${Math.max(p-.5,0)} ${100-Math.max(p-.5,0)}" stroke-dashoffset="${25-acc}"/>`;acc+=p;
-    leg+=`<div><span class="dot" style="background:var(${cat.group.color});opacity:${cat.shade}"></span><span>${cat.name}</span><span class="num">${pct(b/c.plan)}</span></div>`});
+    leg+=`<div><span class="dot" style="background:var(${cat.group.color});opacity:${cat.shade}"></span><span>${esc(cat.name)}</span><span class="num">${pct(b/c.plan)}</span></div>`});
   h+=`<section class="card"><h2 class="sec-title">Raspodela budžeta</h2>${c.plan?`<div class="donut-wrap">
    <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Raspodela planiranog budžeta po kategorijama">${seg}
    <text x="21" y="20" text-anchor="middle" font-size="3.2" fill="currentColor" style="fill:var(--muted)">plan</text>
@@ -593,7 +603,7 @@ function viewOverview(c){
     h+=`<section class="group" style="--gc:var(${G.color})"><div class="ghead"><h3>${G.name}</h3><span class="num">${eur(gg.s)} / ${eur(gg.b)}</span></div>`;
     G.cats.forEach(([id,name])=>{const {b,s}=c.cats[id];const[st,cls]=status(b,s);const r=b?s/b:(s?1:0);
       const col=cls==="bad"?"var(--bad)":cls==="warn"?"var(--warn)":`var(${G.color})`;
-      h+=`<div class="crow" role="button" tabindex="0" data-catv="${id}"><div class="crow-top"><span class="crow-name">${name}</span><span class="crow-amt num"><b>${eur(s)}</b> / ${eur(b)}</span></div>
+      h+=`<div class="crow" role="button" tabindex="0" data-catv="${id}"><div class="crow-top"><span class="crow-name">${esc(name)}</span><span class="crow-amt num"><b>${eur(s)}</b> / ${eur(b)}</span></div>
        <div class="bar"><i style="width:${Math.min(r,1)*100}%;background:${col}"></i></div>
        <div class="crow-foot num"><span>Preostalo ${eur(b-s)} · ${pct(c.plan?b/c.plan:0)} budžeta</span><span class="pill ${cls}">${st}</span></div></div>`});
     h+=`</section>`});
@@ -606,8 +616,6 @@ function viewOverview(c){
   // cash
   h+=`<section class="card"><h2 class="sec-title">Keš rezerva</h2>
    <div class="kv"><span>Keš ovog meseca</span><b class="num">${eur(c.kes)}</b></div>
-   <div class="kv"><span>Preneto iz prethodnog meseca</span><b class="num">${eur(c.carry)}</b></div>
-   <div class="kv total"><span>Ukupno keš</span><b class="num">${eur(c.ukupnoKes)}</b></div>
    <div class="kv"><span>Pokriva osnovne troškove</span><b class="num">${pf.format(c.pokriva)} meseci</b></div>
    <div class="kv"><span>Ukupna štednja (investicije + keš)</span><b class="num">${pct(c.stednja)}</b></div>
    <p class="note">Keš = prihod − veće od (plan, stvarno potrošeno). Ako prekoračiš budžet, keš se smanjuje.</p></section>`;
@@ -643,15 +651,14 @@ function viewTx(c){
 }
 function viewPlan(c){
   const m=c.m;
-  let h=`<div class="plan-top"><span class="lbl">${esc(budgetDoc.name||"Budžet")}${(budgetDoc.members||[]).length>1?" · "+(budgetDoc.members||[]).length+" člana":""}</span><button type="button" class="linkbtn" id="catEdit">Uredi kategorije i prihode</button></div>`+`<section class="card"><h2 class="sec-title">Prihodi i prenos</h2>
+  let h=`<div class="plan-top"><span class="lbl">${esc(budgetDoc.name||"Budžet")}${(budgetDoc.members||[]).length>1?" · "+(budgetDoc.members||[]).length+" člana":""}</span><button type="button" class="linkbtn" id="catEdit">Uredi kategorije i prihode</button></div>`+`<section class="card"><h2 class="sec-title">Prihodi</h2>
 ${INC.map(x=>`<div class="kv"><span>${esc(x.name)}</span><b class="num">${eur(c.incBy[x.id]||0)}</b></div>`).join("")}
    ${Object.keys(c.incBy).filter(k=>!INC.some(x=>x.id===k)).length?`<div class="kv"><span>Ostalo</span><b class="num">${eur(Object.entries(c.incBy).filter(([k])=>!INC.some(x=>x.id===k)).reduce((a,[,v])=>a+v,0))}</b></div>`:""}
    <div class="kv total num"><span>Uplaćeno u ${MONTHS[+cur.slice(5)-1]}u</span><b>${eur(c.inc)}</b></div>
-   <button type="button" class="btn ghost" data-addinc="1" style="margin:8px 0 6px">+ Dodaj uplatu</button>
-   <div class="field"><label for="p_carry">Preneto iz prethodnog meseca<small>Prazno = automatski (${eur(c.autoCarry?c.carry:0)})</small></label><span class="money"><input id="p_carry" inputmode="decimal" placeholder="auto" value="${typeof m.carry==="number"?nf.format(m.carry):""}"><span>€</span></span></div></section>`;
+   <button type="button" class="btn ghost" data-addinc="1" style="margin:8px 0 6px">+ Dodaj uplatu</button></section>`;
   GROUPS.forEach(G=>{h+=`<section class="card" style="border-left:5px solid var(${G.color})"><h2 class="sec-title" style="color:var(${G.color})">${G.name}</h2>`;
     G.cats.forEach(([id,name])=>{
-      const lab=listCfg(id)?subsToggle(id,name):`<label for="b_${id}">${name}</label>`;
+      const lab=listCfg(id)?subsToggle(id,name):`<label for="b_${id}">${esc(name)}</label>`;
       h+=`<div class="field">${lab}<span class="money"><input id="b_${id}" data-cat="${id}" inputmode="decimal" value="${nf.format((m.budgets||{})[id]||0)}"><span>€</span></span></div>`;
       if(listCfg(id)&&subsOpen[id])h+=subsBlock(id,(m.budgets||{})[id]||0)});
     h+=`</section>`});
@@ -703,7 +710,7 @@ const LISTS={
 const subCat=x=>x.cat||"pretplate";
 const listFor=cat=>subs.filter(x=>subCat(x)===cat);
 const subsOpen={};
-function genericList(n){return{title:"Pojedinačne stavke",one:"stavka",few:"stavke",many:"stavki",add:"+ Dodaj stavku",empty:"Dodaj pojedinačne stavke za „"+n+"“ sa danom plaćanja.",
+function genericList(n){return{title:"Pojedinačne stavke",one:"stavka",few:"stavke",many:"stavki",add:"+ Dodaj stavku",empty:"Dodaj pojedinačne stavke za „"+esc(n)+"“ sa danom plaćanja.",
   newT:"Nova stavka",editT:"Izmeni stavku",ph:"npr. naziv",saveNew:"Dodaj stavku",del:"Obriši stavku",tDel:"Stavka obrisana",tSave:"Stavka sačuvana",tAdd:"Stavka dodata",dayL:"Dan plaćanja u mesecu (1–31)",nameErr:"Upiši naziv."}}
 function listCfg(cat){if(!CATINFO[cat]||!CATINFO[cat].items)return null;return LISTS[cat]||genericList(CATS[cat].name)}
 const listAny=cat=>listCfg(cat)||LISTS[cat]||genericList((CATS[cat]||{name:""}).name);
@@ -716,7 +723,7 @@ function subsToggle(cat,name){
     else{const late=open.filter(x=>subState(x,cur).cls==="s-late"),n=late[0]||open[0],st=subState(n,cur);cls=st.cls;
       info+=late.length?" · neupisano: "+late.length:" · sledeći: "+esc(n.name)+" ("+st.txt.toLowerCase()+")"}}
   if(cat==="pretplate")info=info.replace("sledeći:","sledeća:");
-  return `<button type="button" class="subs-tg ${cls}" data-subtg="${cat}" aria-expanded="${subsOpen[cat]}" aria-controls="subs_${cat}"><span class="tg-name">${name}<span class="chev" aria-hidden="true">›</span></span><small>${info}</small></button>`}
+  return `<button type="button" class="subs-tg ${cls}" data-subtg="${cat}" aria-expanded="${subsOpen[cat]}" aria-controls="subs_${cat}"><span class="tg-name">${esc(name)}<span class="chev" aria-hidden="true">›</span></span><small>${info}</small></button>`}
 let subSort=true;try{subSort=localStorage.getItem("budzet-subsort")!=="0"}catch(e){}
 function subsSorted(arr){return arr.slice().sort(subSort?((a,b)=>a.day-b.day||a.name.localeCompare(b.name)):((a,b)=>(a.created||0)-(b.created||0)))}
 function subsBlock(cat,budget){
@@ -753,7 +760,8 @@ function openSubSheet(s,cat){
     if(!name){$("#s_err").textContent=L_.nameErr;return}
     if(!(day>=1&&day<=31)){$("#s_err").textContent="Dan mora biti od 1 do 31.";return}
     const rec={...(s||{id:newId("s"),created:Date.now()}),cat,name,day,amount:Math.round(amt*100)/100,account:$("#s_acc")?$("#s_acc").value:(s&&s.account)||""};
-    try{await store.set("subs",rec);close();toast(edit?L_.tSave:L_.tAdd)}catch(err){$("#s_err").textContent=errMsg(err)}};
+    const fm=e.target;if(fm._busy)return;fm._busy=true;
+    try{await store.set("subs",rec);close();toast(edit?L_.tSave:L_.tAdd)}catch(err){fm._busy=false;$("#s_err").textContent=errMsg(err)}};
 }
 
 let planDirty={},planDirtyKey="";
@@ -762,19 +770,16 @@ function bindPlan(){
   if($("#catEdit"))$("#catEdit").onclick=openCatEditor;
   if(planDirtyKey!==cur){planDirty={};planDirtyKey=cur}
   Object.entries(planDirty).forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.value=v});
-  document.querySelectorAll("[data-inc],#p_carry,[data-cat]").forEach(el=>el.addEventListener("input",()=>{planDirty[el.id]=el.value}));
+  document.querySelectorAll("[data-cat]").forEach(el=>el.addEventListener("input",()=>{planDirty[el.id]=el.value}));
   document.querySelectorAll("[data-subtg]").forEach(b=>b.onclick=()=>{const c=b.dataset.subtg;subsOpen[c]=!subsOpen[c];render()});
   document.querySelectorAll(".subSort").forEach(i=>i.onchange=e=>{subSort=e.target.checked;try{localStorage.setItem("budzet-subsort",subSort?"1":"0")}catch(_){}render()});
   document.querySelectorAll("[data-addsub]").forEach(b=>b.onclick=()=>openSubSheet(null,b.dataset.addsub));
   document.querySelectorAll("[data-tobudget]").forEach(b=>b.onclick=()=>{const c=b.dataset.tobudget,v=nf.format(listFor(c).reduce((s,x)=>s+(+x.amount||0),0));planDirty["b_"+c]=v;render();toast("Iznos upisan, klikni Sačuvaj plan")});
   $("#savePlan").onclick=async()=>{
-    const cs=$("#p_carry").value.trim(),carry=cs?parseNum(cs):null;const incomes={};
-    const budgets={};let bad=!!(cs&&isNaN(carry));
-    document.querySelectorAll("[data-inc]").forEach(i=>{const v=parseNum(i.value);if(isNaN(v)||v<0)bad=true;incomes[i.dataset.inc]=Math.round(v*100)/100});
-    const inc=incSum(incomes);
+    const budgets={};let bad=false;
     document.querySelectorAll("[data-cat]").forEach(i=>{const v=parseNum(i.value);if(isNaN(v)||v<0)bad=true;budgets[i.dataset.cat]=Math.round(v*100)/100});
     if(bad){$("#planErr").textContent="Proveri iznose: koristi samo brojeve, npr. 480,60.";return}
-    try{await store.setMonth(cur,{carry:carry===null?null:Math.round(carry*100)/100,budgets});planDirty={};toast("Plan sačuvan")}
+    try{await store.setMonth(cur,{...(months[cur]||{}),budgets});planDirty={};toast("Plan sačuvan")}
     catch(e){$("#planErr").textContent=errMsg(e)}
   };
 }
@@ -841,7 +846,8 @@ function openAccountSheet(a){
     const rec=a?{...a}:{id:newId("a"),created:Date.now(),order:accounts.length,opening:0,setAt:Date.now()};
     rec.name=name;rec.type=type;rec.include=$("#a_inc").checked;
     const nb=Math.round(bal*100)/100;if(!a||nb!==accBal(a)){rec.opening=nb;rec.setAt=Date.now()}
-    try{await store.set("accounts",rec);close();toast(edit?"Račun sačuvan":"Račun dodat")}catch(err){$("#a_err").textContent=errMsg(err)}};
+    const fm=e.target;if(fm._busy)return;fm._busy=true;
+    try{await store.set("accounts",rec);close();toast(edit?"Račun sačuvan":"Račun dodat")}catch(err){fm._busy=false;$("#a_err").textContent=errMsg(err)}};
 }
 function accOptions(sel,blank){return (blank?`<option value="">— bez računa —</option>`:"")+accSorted().map(a=>`<option value="${esc(a.id)}"${a.id===sel?" selected":""}>${esc(a.name)} (${eur(accBal(a))})</option>`).join("")}
 function openTransferSheet(r){
@@ -867,7 +873,8 @@ function openTransferSheet(r){
     if(isNaN(amt)||amt<=0){$("#r_err").textContent="Unesi iznos veći od nule.";return}
     if(f===t){$("#r_err").textContent="Izaberi dva različita računa.";return}
     const rec={id:newId("r"),from:f,to:t,amount:Math.round(amt*100)/100,desc:$("#r_desc").value.trim().slice(0,60),date:todayISO(),created:Date.now()};
-    try{await store.set("transfers",rec);close();toast("Prenos sačuvan")}catch(err){$("#r_err").textContent=errMsg(err)}};
+    const fm=e.target;if(fm._busy)return;fm._busy=true;
+    try{await store.set("transfers",rec);close();toast("Prenos sačuvan")}catch(err){fm._busy=false;$("#r_err").textContent=errMsg(err)}};
 }
 
 /* ---------- receipts (scan) ---------- */
@@ -1032,14 +1039,15 @@ function openReview(){
 }
 async function saveReceipt(){
   const old=draft.id?receipts.find(r=>r.id===draft.id):null;
-  const id=draft.id||newId("p"),now=Date.now(),split=draftSplit(),txIds=[];
-  if(old)for(const tid of (old.txIds||[]))await store.del("tx",tid);
+  const id=draft.id||newId("p"),now=Date.now(),split=draftSplit(),txIds=[],ops=[];
   const byCat={},first={};Object.entries(split).forEach(([b,amt])=>{const c=rmapFor(b);byCat[c]=Math.round(((byCat[c]||0)+amt)*100)/100;if(!(c in first))first[c]=b});
   const newMap={...(budgetDoc.receiptMap||{})};Object.keys(split).forEach(b=>newMap[b]=rmapFor(b));
   let n=0;for(const [cat,amt] of Object.entries(byCat)){if(amt<=0)continue;const tid=id+"_"+cat;txIds.push(tid);
-    await store.setTx({id:tid,date:draft.date,month:mkey(draft.date),cat,desc:draft.store.trim()+(first[cat]==="hrana"?"":" · "+CATS[cat].name.toLowerCase()),amount:amt,created:(old&&old.created||now)+(n++),account:draft.account||"",receipt:id})}
-  await store.set("receipts",{id,store:draft.store.trim()||"Prodavnica",date:draft.date,month:mkey(draft.date),total:draft.total,account:draft.account||"",
-    items:draft.items.map(it=>({name:String(it.name).trim().slice(0,60)||"Stavka",raw:it.raw||"",qty:+it.qty||1,price:+it.price||0,sub:it.sub})),txIds,created:old&&old.created||now,ekasaId:draft.ekasaId||(old&&old.ekasaId)||""});
+    ops.push(["set","tx/"+tid,{id:tid,date:draft.date,month:mkey(draft.date),cat,desc:draft.store.trim()+(first[cat]==="hrana"?"":" · "+CATS[cat].name.toLowerCase()),amount:amt,created:(old&&old.created||now)+(n++),account:draft.account||"",receipt:id}])}
+  if(old)(old.txIds||[]).filter(t=>!txIds.includes(t)).forEach(t=>ops.push(["del","tx/"+t]));
+  ops.push(["set","receipts/"+id,{id,store:draft.store.trim()||"Prodavnica",date:draft.date,month:mkey(draft.date),total:draft.total,account:draft.account||"",
+    items:draft.items.map(it=>({name:String(it.name).trim().slice(0,60)||"Stavka",raw:it.raw||"",qty:+it.qty||1,price:+it.price||0,sub:it.sub})),txIds,created:old&&old.created||now,ekasaId:draft.ekasaId||(old&&old.ekasaId)||""}]);
+  await store.batch(ops);
   const learned={};draft.items.forEach(it=>{const k=norm(it.raw||it.name).trim();if(!k)return;const auto=ruleMap[k]||it.auto;if(it.sub!==auto||(ruleMap[k]&&ruleMap[k]!==it.sub))learned[k]=it.sub});
   for(const [k,sub] of Object.entries(learned)){try{await store.set("catrules",{id:hashKey(k),k,sub});ruleMap[k]=sub}catch(e){}}
   if(JSON.stringify(newMap)!==JSON.stringify(budgetDoc.receiptMap||{})){try{await store.setBudget({receiptMap:newMap})}catch(e){}}
@@ -1057,7 +1065,7 @@ function openReceiptDetail(r){
   $("#scrim").onclick=e=>{if(e.target.id==="scrim")$("#layer").innerHTML=""};$("#rd_close").onclick=()=>$("#layer").innerHTML="";
   $("#rd_edit").onclick=()=>{draft={id:r.id,store:r.store,date:r.date,total:r.total,account:r.account||"",items:r.items.map(x=>({...x}))};openReview()};
   let armed=false;$("#rd_del").onclick=async()=>{if(!armed){armed=true;$("#rd_del").textContent="Dodirni ponovo: briše račun i njegove troškove";return}
-    try{for(const tid of (r.txIds||[]))await store.del("tx",tid);await store.del("receipts",r.id);$("#layer").innerHTML="";toast("Račun obrisan")}catch(e){$("#rd_err").textContent=errMsg(e)}};
+    try{await store.batch([...(r.txIds||[]).map(t=>["del","tx/"+t]),["del","receipts/"+r.id]]);$("#layer").innerHTML="";toast("Račun obrisan")}catch(e){$("#rd_err").textContent=errMsg(e)}};
 }
 function viewGroceries(){
   const rs=receipts.filter(r=>r.month===cur).sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0));
@@ -1132,15 +1140,16 @@ function openIncSheet(u){
     if(!src){$("#u_err").textContent="Izaberi izvor prihoda.";return}
     const rec={id:u?u.id:newId("u"),date:d,month:mkey(d),src,desc:$("#u_desc").value.trim().slice(0,80),amount:Math.round(a*100)/100,account:$("#u_acc")?$("#u_acc").value:(u&&u.account)||"",created:u?u.created:Date.now()};
     if(!u&&rec.account){lastIncAcc=rec.account;try{localStorage.setItem("budzet-lastincacc",lastIncAcc)}catch(e){}}
+    const fm=e.target;if(fm._busy)return;fm._busy=true;
     try{await store.set("uplate",rec);close();toast(edit?"Uplata sačuvana":"Uplata dodata: +"+eur(rec.amount));if(rec.month!==cur){cur=rec.month;picked=true;render()}}
-    catch(err){$("#u_err").textContent=errMsg(err)}};
+    catch(err){fm._busy=false;$("#u_err").textContent=errMsg(err)}};
 }
 /* ---------- sheet (add / edit) ---------- */
 function openSheet(t){
-  const edit=!!t;const firstCat=t?t.cat:"hrana";
+  const edit=!!t;const firstCat=t?t.cat:(CATS.hrana?"hrana":"");
   let date=t?t.date:(mkey(todayISO())===cur?todayISO():cur+"-01");
   let sel=firstCat;
-  const chips=GROUPS.map(G=>G.cats.map(([id,name])=>`<button type="button" class="chip" data-c="${id}" style="--gc:var(${G.color})" aria-pressed="${id===sel}">${name}</button>`).join("")).join("");
+  const chips=GROUPS.map(G=>G.cats.map(([id,name])=>`<button type="button" class="chip" data-c="${id}" style="--gc:var(${G.color})" aria-pressed="${id===sel}">${esc(name)}</button>`).join("")).join("");
   $("#layer").innerHTML=`<div class="scrim" id="scrim"><form class="sheet" id="txForm" role="dialog" aria-label="${edit?"Izmeni trošak":"Novi trošak"}">
    <div class="grab"></div>${edit?"<h2>Izmeni trošak</h2>":`<div class="seg" style="margin-bottom:12px"><button type="button" aria-selected="true">Trošak</button><button type="button" data-kind="inc" aria-selected="false">Uplata</button></div>`}
    ${!edit&&scanReady()?`<button type="button" class="btn scan" id="f_scan" style="margin-bottom:10px">${CAM}Skeniraj QR kod računa</button>`:""}
@@ -1166,18 +1175,24 @@ function openSheet(t){
   $("#txForm").onsubmit=async e=>{e.preventDefault();
     const a=parseNum($("#f_amt").value),d=$("#f_date").value;
     if(isNaN(a)||a<=0){$("#f_err").textContent="Unesi iznos veći od nule, npr. 12,50.";return}
+    if(!CATS[sel]){$("#f_err").textContent="Izaberi kategoriju.";return}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){$("#f_err").textContent="Izaberi datum.";return}
     const id=t?t.id:("t"+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
     const rec={id,date:d,month:mkey(d),cat:sel,desc:$("#f_desc").value.trim().slice(0,80),amount:Math.round(a*100)/100,created:t?t.created:Date.now(),account:$("#f_acc")?$("#f_acc").value:(t&&t.account)||"",...(t&&t.sub?{sub:t.sub}:{})};
     if(!t&&rec.account){lastAcc=rec.account;try{localStorage.setItem("budzet-lastacc",lastAcc)}catch(e){}}
+    const fm=e.target;if(fm._busy)return;fm._busy=true;
     try{await store.setTx(rec);close();toast(edit?"Izmene sačuvane":"Trošak dodat");if(rec.month!==cur){cur=rec.month;picked=true;render()}}
-    catch(err){$("#f_err").textContent=errMsg(err)}};
+    catch(err){fm._busy=false;$("#f_err").textContent=errMsg(err)}};
 }
 function errMsg(e){const c=e&&e.code;
   if(c==="invalid_argument"||c==="permission-denied")return"Nemaš dozvolu da menjaš ove podatke. Proveri Firestore pravila (korak 3 u uputstvu).";
   if(c==="quota_exceeded")return"Prostor za podatke je pun. Obriši stare troškove pa pokušaj ponovo.";
   return"Čuvanje nije uspelo. Proveri internet vezu i pokušaj ponovo."}
-let tt;function toast(msg){clearTimeout(tt);let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el)}el.textContent=msg;tt=setTimeout(()=>el.remove(),1800)}
+// bez interneta Firebase čuva izmenu na uređaju i šalje je kasnije, pa forma ne čeka u nedogled
+let netWait=false;
+function settle(p){return new Promise((ok,no)=>{let late=false;const t=setTimeout(()=>{late=true;netWait=true;ok()},navigator.onLine===false?200:6000);
+  p.then(v=>{clearTimeout(t);if(!late)ok(v)},e=>{clearTimeout(t);if(late)toast(errMsg(e));else no(e)})})}
+let tt;function toast(msg){if(netWait){netWait=false;msg+=" · šalje se kad bude interneta"}clearTimeout(tt);let el=$(".toast");if(!el){el=document.createElement("div");el.className="toast";el.setAttribute("role","status");document.body.appendChild(el)}el.textContent=msg;tt=setTimeout(()=>el.remove(),1800)}
 
 /* ---------- events ---------- */
 $("#prevM").onclick=()=>{cur=shift(cur,-1);picked=true;render()};
@@ -1271,21 +1286,25 @@ async function redeem(FB,user,code){
   bt.update(FB.doc(FB.db,"budgets/"+iv.budgetId),{members:FB.arrayUnion(user.uid),["memberEmails."+user.uid]:user.email||"",joinInvite:code});
   bt.update(FB.doc(FB.db,"invites/"+code),{usedBy:user.uid,usedAt:Date.now()});
   await bt.commit();return iv.budgetId}
-async function hasLegacy(FB,uid){for(const c of ["months","accounts","subs","tx"]){try{const s=await FB.getDocs(FB.query(FB.collection(FB.db,"users/"+uid+"/"+c),FB.limit(1)));if(!s.empty)return true}catch(e){}}return false}
+async function hasLegacy(FB,uid){for(const c of ["months","accounts","subs","tx"]){try{const s=await FB.getDocs(FB.query(FB.collection(FB.db,"users/"+uid+"/"+c),FB.limit(1)));if(!s.empty)return true;if(s.metadata&&s.metadata.fromCache)throw{code:"unavailable"}}catch(e){if(!e||e.code!=="permission-denied")throw e}}return false}
 async function migrateLegacy(FB,uid,bid){
   let bt=FB.writeBatch(FB.db),n=0;
   for(const c of LEGACY){let s;try{s=await FB.getDocs(FB.collection(FB.db,"users/"+uid+"/"+c))}catch(e){continue}
     for(const d of s.docs){bt.set(FB.doc(FB.db,"budgets/"+bid+"/"+c+"/"+d.id),d.data());if(++n%400===0){await bt.commit();bt=FB.writeBatch(FB.db)}}}
   await bt.commit();await FB.updateDoc(FB.doc(FB.db,"budgets/"+bid),{migrating:false});return n}
+// budžet nije mogao da se pročita: ne pravi nov, nego ponudi ponovni pokušaj
+function showRetry(FB,user){screen("Nema veze",`<section class="card"><h2 class="sec-title">Budžet nije učitan</h2><p>Proveri internet vezu i pokušaj ponovo. Tvoji podaci su sačuvani.</p><button class="btn primary" type="button" id="rt_go">Probaj ponovo</button><button class="btn ghost" type="button" id="rt_out" style="margin-top:8px">Odjavi se</button></section>`);
+  $("#rt_go").onclick=()=>afterLogin(FB,user);$("#rt_out").onclick=()=>FB.signOut()}
 async function afterLogin(FB,user){
   fbUser=user;stopSubs();lastShownInvite=null;myInvites=[];myBudgets=[];showBusy("Učitavam budžet…");
   const uref=FB.doc(FB.db,"users/"+user.uid);let bid=null;
-  try{const s=await FB.getDoc(uref);bid=s.exists()?s.data().budgetId:null}catch(e){}
-  if(bid){try{const b=await FB.getDoc(FB.doc(FB.db,"budgets/"+bid));if(!b.exists())bid=null}catch(e){bid=null}}
-  if(!bid){try{const q=await FB.getDocs(FB.query(FB.collection(FB.db,"budgets"),FB.where("members","array-contains",user.uid)));if(!q.empty)bid=q.docs[0].id}catch(e){}}
+  const denied=e=>e&&e.code==="permission-denied";
+  try{const s=await FB.getDoc(uref);bid=s.exists()?s.data().budgetId:null}catch(e){if(!denied(e)){showRetry(FB,user);return}}
+  if(bid){try{const b=await FB.getDoc(FB.doc(FB.db,"budgets/"+bid));if(!b.exists())bid=null}catch(e){if(!denied(e)){showRetry(FB,user);return}bid=null}}
+  if(!bid){try{const q=await FB.getDocs(FB.query(FB.collection(FB.db,"budgets"),FB.where("members","array-contains",user.uid)));if(!q.empty)bid=q.docs[0].id;else if(q.metadata&&q.metadata.fromCache){showRetry(FB,user);return}}catch(e){if(!denied(e)){showRetry(FB,user);return}}}
   if(pendingInvite){const code=pendingInvite;pendingInvite=null;
     try{bid=await redeem(FB,user,code)}catch(e){if(!bid){fbUser=user;showNoBudget(inviteErr(e));return}}}
-  if(!bid){const legacy=await hasLegacy(FB,user.uid);
+  if(!bid){let legacy;try{legacy=await hasLegacy(FB,user.uid)}catch(e){showRetry(FB,user);return}
     if(legacy||isAdminEmail(user.email)){
       try{showBusy(legacy?"Prebacujem tvoje podatke u novi oblik…":"Pravim tvoj budžet…");bid=await createOwnBudget(FB,user,null,legacy);
         if(legacy)await migrateLegacy(FB,user.uid,bid)}
@@ -1299,13 +1318,19 @@ async function openBudget(FB,bid){
   try{const b=await FB.getDoc(FB.doc(FB.db,"budgets/"+bid));const d=b.exists()?b.data():{};
     if(d.migrating&&d.owner===user.uid){showBusy("Završavam prenos podataka…");await migrateLegacy(FB,user.uid,bid)}}catch(e){}
   BID=bid;document.body.classList.remove("nologin");
+  planDirty={};planDirtyKey="";
   months={};txs=[];uplate=[];accounts=[];transfers=[];subs=[];receipts=[];ruleMap={};
   Object.keys(ready).forEach(k=>ready[k]=false);picked=false;tab="pregled";txView="troskovi";window.scrollTo(0,0);render();
   const base="budgets/"+bid+"/";const clean=d=>JSON.parse(JSON.stringify(d));
   const col=(c,fn,k)=>unsubs.push(FB.onSnapshot(FB.collection(FB.db,base+c),s=>fn(s.docs.map(d=>({...d.data(),id:d.id}))),e=>{console.error(c,e);ready[k]=true;render()}));
-  store={setMonth:(k,d)=>FB.setDoc(FB.doc(FB.db,base+"months/"+k),clean(d)),setTx:r=>FB.setDoc(FB.doc(FB.db,base+"tx/"+r.id),clean(r)),delTx:id=>FB.deleteDoc(FB.doc(FB.db,base+"tx/"+id)),
-    set:(c,r)=>FB.setDoc(FB.doc(FB.db,base+c+"/"+r.id),clean(r)),del:(c,id)=>FB.deleteDoc(FB.doc(FB.db,base+c+"/"+id)),
-    setBudget:f=>FB.updateDoc(FB.doc(FB.db,"budgets/"+bid),clean(f))};
+  const put=(p,d)=>settle(FB.setDoc(FB.doc(FB.db,base+p),clean(d))),rem=p=>settle(FB.deleteDoc(FB.doc(FB.db,base+p)));
+  store={setMonth:(k,d)=>put("months/"+k,d),setTx:r=>put("tx/"+r.id,r),delTx:id=>rem("tx/"+id),
+    set:(c,r)=>put(c+"/"+r.id,r),del:(c,id)=>rem(c+"/"+id),
+    setBudget:f=>settle(FB.updateDoc(FB.doc(FB.db,"budgets/"+bid),clean(f))),
+    // više izmena odjednom: upišu se sve ili nijedna (do 400 po grupi)
+    batch:async ops=>{for(let i=0;i<ops.length;i+=400){const bt=FB.writeBatch(FB.db);
+      ops.slice(i,i+400).forEach(([t,p,d])=>{const r=FB.doc(FB.db,p?base+p:"budgets/"+bid);if(t==="del")bt.delete(r);else if(t==="upd")bt.update(r,clean(d));else bt.set(r,clean(d))});
+      await settle(bt.commit())}}};
   unsubs.push(FB.onSnapshot(FB.doc(FB.db,"budgets/"+bid),s=>{if(!s.exists()||!(s.data().members||[]).includes(user.uid)){afterLogin(FB,user);return}
     budgetDoc=s.data();INC=Array.isArray(budgetDoc.incomeSources)&&budgetDoc.incomeSources.length?budgetDoc.incomeSources:DEFAULT_INC;setCats(budgetDoc.cats);ready.b=true;render()},e=>{console.error(e);afterLogin(FB,user)}));
   col("accounts",a=>{accounts=a;ready.a=true;render()},"a");
@@ -1372,15 +1397,21 @@ function bindSettings(){
     try{await FB.updateDoc(FB.doc(FB.db,"budgets/"+BID),{members:FB.arrayRemove(me),["memberEmails."+me]:FB.deleteField()});await FB.setDoc(FB.doc(FB.db,"users/"+me),{budgetId:""},{merge:true});afterLogin(FB,fbUser)}catch(e){$("#bdErr").textContent=errMsg(e)}}}
   if($("#bd_switch"))$("#bd_switch").onchange=e=>{const v=e.target.value;if(v!==BID)openBudget(FB,v)};
   $("#bd_join").onclick=async()=>{const code=cleanCode($("#bd_code").value);if(!code)return;try{const bid=await redeem(FB,fbUser,code);toast("Pridružio si se budžetu");await openBudget(FB,bid)}catch(e){$("#bdErr").textContent=inviteErr(e)}};
-  $("#bkExport").onclick=()=>{const data={months:Object.entries(months).map(([id,v])=>({...v,id})),tx:txs,uplate,accounts,transfers,subs,receipts,cats:CATDEF};
+  $("#bkExport").onclick=()=>{const data={months:Object.entries(months).map(([id,v])=>({...v,id})),tx:txs,uplate,accounts,transfers,subs,receipts,cats:CATDEF,incomeSources:INC,receiptMap:budgetDoc.receiptMap||{},
+      catrules:Object.entries(ruleMap).map(([k,sub])=>({id:hashKey(k),k,sub}))};
     const blob=new Blob([JSON.stringify({app:"budzetiranje",version:2,exported:todayISO(),data},null,1)],{type:"application/json"});
     const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="budzet-kopija-"+todayISO()+".json";document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)};
   $("#bkImport").onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="application/json,.json";inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
-    try{const j=JSON.parse(await f.text());const d=j.data||j;let n=0;
-      if(Array.isArray(d.cats)&&d.cats.length)await store.setBudget({cats:d.cats});
-      for(const c of ["months","tx","uplate","accounts","transfers","subs","receipts"])for(const r of (d[c]||[])){if(!r||!r.id)continue;const {id,...rest}=r;
-        if(c==="months")await store.setMonth(id,rest);else await store.set(c,{...rest,id});n++}
-      toast(n+" zapisa uvezeno")}catch(e){$("#bkErr").textContent="Fajl nije ispravna rezervna kopija."}};inp.click()};
+    const ops=[];let n=0;
+    try{const j=JSON.parse(await f.text());const d=j.data||j,bd={};
+      if(Array.isArray(d.cats)&&d.cats.length)bd.cats=d.cats;
+      if(Array.isArray(d.incomeSources)&&d.incomeSources.length&&d.incomeSources.every(x=>x&&x.id&&x.name))bd.incomeSources=d.incomeSources;
+      if(d.receiptMap&&typeof d.receiptMap==="object"&&Object.keys(d.receiptMap).length)bd.receiptMap=d.receiptMap;
+      if(Object.keys(bd).length)ops.push(["upd","",bd]);
+      for(const c of ["months","tx","uplate","accounts","transfers","subs","receipts","catrules"])for(const r of (d[c]||[])){if(!r||!r.id)continue;const {id,...rest}=r;
+        ops.push(["set",c+"/"+id,c==="months"?rest:{...rest,id}]);if(c!=="catrules")n++}
+    }catch(e){$("#bkErr").textContent="Fajl nije ispravna rezervna kopija.";return}
+    try{await store.batch(ops);toast(n+" zapisa uvezeno")}catch(e){$("#bkErr").textContent=errMsg(e)}};inp.click()};
   $("#logout").onclick=()=>FB.signOut();
   $("#updCheck").onclick=()=>checkUpdate(true);
 }
